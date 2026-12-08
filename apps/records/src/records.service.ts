@@ -24,7 +24,7 @@ export class RecordsService {
       recordListItems,
       page,
       pageSize,
-      records.items.length
+      records.total
     )
   }
 

@@ -9,4 +9,13 @@ export class PaginatedResult<T> {
     get items() {
         return [ ...this._items ]
     }
+
+    toJSON() {
+        return {
+            items: this.items,
+            page: this.page,
+            pageSize: this.pageSize,
+            total: this.total
+        }
+    }
 }

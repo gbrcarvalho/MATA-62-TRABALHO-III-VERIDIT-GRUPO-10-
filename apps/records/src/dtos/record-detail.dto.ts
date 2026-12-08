@@ -10,7 +10,7 @@ export class RecordDetailDto {
         readonly status: RecordStatus,
         readonly dataType: DataType[],
         readonly nOfImages: number,
-        readonly nOfIVideos: number,
+        readonly nOfVideos: number,
         readonly userId: string
     ) {}
 }

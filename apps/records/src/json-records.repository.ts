@@ -44,16 +44,18 @@ export class JsonRecordsRepository implements RecordsRepository, OnModuleInit {
     async findByUser(userId: string, query: ListRecordsQuery): Promise<PaginatedResult<EvidenceRecord>> {
         const { page, pageSize, status } = query
         const records = this._inMemoryDb//await this._readEvidenceRecords()
-        const recordPage = paginate(records, page, pageSize).items
 
-        let filteredRecordPage: EvidenceRecord[]
-        if (status) {
-            filteredRecordPage = recordPage.filter(rec => rec.userId === userId && rec.status === status)
-        } else {
-            filteredRecordPage = recordPage.filter(rec => rec.userId === userId)
-        }
+        const filteredRecords = records.filter(rec =>
+            rec.userId === userId && (status === undefined || rec.status === status)
+        )
 
-        return new PaginatedResult<EvidenceRecord>(filteredRecordPage, page, pageSize, filteredRecordPage.length)
+        const sortedRecords = [...filteredRecords].sort(
+            (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+        )
+
+        const recordPage = paginate(sortedRecords, page, pageSize)
+
+        return new PaginatedResult<EvidenceRecord>(recordPage.items, page, pageSize, recordPage.total)
     }
 
     async findByIdAndUser(recordId: string, userId: string): Promise<EvidenceRecord | undefined> {
