@@ -1,9 +1,6 @@
 import type { Message } from '@veridit/contracts';
 import { EmailQueuePublisher } from '../domain/email-queue-publisher.js';
-
-export type EmailQueueLogger = {
-  warn(message: string): void;
-};
+import type { EmailQueueLogger } from '../logger.js';
 
 /**
  * Adaptador de desenvolvimento/testes: guarda as mensagens em memória e não
