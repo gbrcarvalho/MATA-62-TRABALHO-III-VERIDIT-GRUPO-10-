@@ -4,6 +4,7 @@ import { AppModule } from './app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -20,4 +21,4 @@ async function bootstrap() {
   console.log(`Credits service running on port ${port}`);
 }
 
-bootstrap();
+void bootstrap();

@@ -1,4 +1,9 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
+import {
+  EmailQueuePublisher,
+  loadEmailQueueConfig,
+  type EmailQueueLogger,
+} from '@veridit/messaging';
 
 // Repositories
 import { CreditPackageRepository } from './domain/ports/credit-package.repository.js';
@@ -15,7 +20,8 @@ import { PaymentGateway } from './domain/ports/payment.gateway.js';
 import { InMemoryPaymentGateway } from './infra/gateways/in-memory-payment.gateway.js';
 
 // Queue
-import { EmailQueuePublisher, InMemoryEmailQueuePublisher } from '@veridit/messaging';
+import { createEmailQueuePublisher } from './infra/queue/email-queue.provider.js';
+import { EmailQueueLifecycle } from './infra/queue/email-queue.lifecycle.js';
 
 // Services
 import { ListPackagesService } from './application/list-packages.service.js';
@@ -34,6 +40,13 @@ import { ReservationExpiryScheduler } from './infra/schedulers/reservation-expir
 // Controller
 import { CreditsController } from './infra/controllers/credits.controller.js';
 
+const emailQueueConfig = loadEmailQueueConfig();
+const emailQueueLogger = createEmailQueueLogger();
+const emailQueuePublisherProvider = {
+  provide: EmailQueuePublisher,
+  useFactory: () => createEmailQueuePublisher(emailQueueConfig, emailQueueLogger),
+};
+
 @Module({
   controllers: [CreditsController],
   providers: [
@@ -46,8 +59,9 @@ import { CreditsController } from './infra/controllers/credits.controller.js';
     // Payment gateway (in-memory por padrão — trocar por MercadoPago na Task 15)
     { provide: PaymentGateway, useClass: InMemoryPaymentGateway },
 
-    // Email queue (in-memory por padrão — trocar por RabbitMQ na Task 13 prod)
-    { provide: EmailQueuePublisher, useClass: InMemoryEmailQueuePublisher },
+    // Email queue (provider escolhido por QUEUE_PROVIDER: memory | rabbitmq)
+    emailQueuePublisherProvider,
+    EmailQueueLifecycle,
 
     // Application services
     ListPackagesService,
@@ -65,3 +79,12 @@ import { CreditsController } from './infra/controllers/credits.controller.js';
   ],
 })
 export class CreditsModule {}
+
+function createEmailQueueLogger(): EmailQueueLogger {
+  const logger = new Logger('EmailQueue');
+
+  return {
+    warn: (message) => logger.warn(message),
+    error: (message) => logger.error(message),
+  };
+}
