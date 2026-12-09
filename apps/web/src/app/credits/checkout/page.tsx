@@ -26,7 +26,7 @@ function CheckoutForm() {
     
     // Simula o tempo de resposta da API do Gateway de Pagamento (3 segundos)
     setTimeout(() => {
-      addCredits(creditsToBuy); // Adiciona os créditos no saldo
+      addCredits(creditsToBuy, price); // Adiciona os créditos no saldo
       router.push('/dashboard?payment=success'); // Redireciona para o dashboard
     }, 3000);
   }

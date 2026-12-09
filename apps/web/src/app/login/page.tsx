@@ -25,14 +25,19 @@ function LoginForm() {
   const params = useSearchParams();
   const registered = params.get('registered');
 
-  async function handleSubmit(e: React.FormEvent) {
+   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
       await login({ email, password });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao entrar');
+    } catch (err: any) {
+      // 👇 Se o erro for de rede (bloqueio do CORS/Rate Limit)
+      if (err.message === 'Failed to fetch') {
+        setError('Muitas tentativas de login. Aguarde 1 minuto e tente novamente.');
+      } else {
+        setError(err.message || 'Erro ao entrar');
+      }
     } finally {
       setLoading(false);
     }
@@ -56,6 +61,15 @@ function LoginForm() {
           <input type="password" placeholder="Sua senha" value={password}
             onChange={e => setPassword(e.target.value)} required 
             className="w-full px-4 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+                <div>
+          <div className="flex justify-between items-center mb-1">
+            {/* 👇 Link adicionado aqui */}
+            <Link href="/forgot-password" className="text-xs text-blue-600 hover:underline font-medium">
+              Esqueci minha senha
+            </Link>
+          </div>
+         
         </div>
 
         <button type="submit" disabled={loading}

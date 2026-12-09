@@ -19,17 +19,22 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Cabeçalho */}
+           {/* Cabeçalho */}
       <header className="bg-white shadow">
         <div className="max-w-4xl mx-auto px-4 py-4 flex justify-between items-center">
           <h1 className="text-xl font-bold text-slate-800">Veridit</h1>
-          <button onClick={() => logout()} 
-            className="text-sm font-medium text-red-600 hover:text-red-800 transition-colors">
-            Sair
-          </button>
-          <Link href="/records" className="text-sm font-medium text-blue-600 hover:underline">
-                Meus Registros
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link 
+              href="/profile/edit" 
+              className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors bg-blue-50 px-3 py-1.5 rounded-md"
+            >
+              Editar Perfil
+            </Link>
+            <button onClick={() => logout()} 
+              className="text-sm font-medium text-red-600 hover:text-red-800 transition-colors">
+              Sair
+            </button>
+          </div>
         </div>
       </header>
 

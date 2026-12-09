@@ -5,12 +5,27 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Header } from '@/components/Header';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, useState, useEffect } from 'react';
+import { fetchRecords } from '@/services/records'; // 👈 Importando o serviço
 
 function DashboardContent() {
   const { user, credits } = useAuth();
   const searchParams = useSearchParams();
   const paymentSuccess = searchParams.get('payment') === 'success';
+
+  // 👇 Novo estado para guardar o total de capturas
+  const [totalCaptures, setTotalCaptures] = useState<number | null>(null);
+
+  // 👇 Busca a quantidade de registros assim que a tela abre
+  useEffect(() => {
+    if (!user) return;
+    
+    // Passamos pageSize: 1 porque só queremos o "total" que vem no retorno,
+    // não precisamos baixar a lista inteira para o Dashboard.
+    fetchRecords(user.id, { page: 1, pageSize: 1 })
+      .then((res) => setTotalCaptures(res.total))
+      .catch((err) => console.error("Erro ao buscar total de capturas:", err));
+  }, [user]);
 
   if (!user) return null;
 
@@ -20,7 +35,7 @@ function DashboardContent() {
       
       <main className="max-w-6xl mx-auto px-4 py-10">
         
-        {/* 🎉 Alerta de Pagamento Aprovado */}
+        {/* Alerta de Pagamento Aprovado */}
         {paymentSuccess && (
           <div className="mb-8 p-4 bg-green-100 border border-green-200 text-green-800 rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4">
             <span className="text-2xl">🎉</span>
@@ -56,19 +71,32 @@ function DashboardContent() {
                 Créditos disponíveis para capturas.
               </p>
             </div>
-            <Link 
-              href="/credits" 
-              className="mt-6 text-center w-full bg-blue-50 text-blue-600 font-semibold py-2 rounded-md hover:bg-blue-100 transition-colors"
-            >
-              Adicionar Créditos
-            </Link>
+            <div className="mt-6 space-y-2">
+              <Link 
+                href="/credits" 
+                className="block text-center w-full bg-blue-50 text-blue-600 font-semibold py-2 rounded-md hover:bg-blue-100 transition-colors"
+              >
+                Adicionar Créditos
+              </Link>
+              <Link 
+                href="/credits/history" 
+                className="block text-center w-full text-slate-500 text-sm font-medium hover:text-slate-800 transition-colors"
+              >
+                Ver Extrato
+              </Link>
+            </div>
           </div>
 
           {/* Card 2: Ação Rápida - Registros */}
           <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
             <div>
               <p className="text-sm font-medium text-slate-500 mb-1">Suas Capturas</p>
-              <p className="text-4xl font-bold text-slate-800">--</p>
+              
+              {/* 👇 Aqui está a mágica: Mostra '...' enquanto carrega, depois o número */}
+              <p className="text-4xl font-bold text-slate-800">
+                {totalCaptures === null ? '...' : totalCaptures}
+              </p>
+              
               <p className="text-sm text-slate-400 mt-2">
                 Acesse a área de registros para visualizar o histórico completo.
               </p>
@@ -109,7 +137,6 @@ function DashboardContent() {
   );
 }
 
-// O Next.js exige o Suspense para usar useSearchParams em Client Components
 export default function DashboardPage() {
   return (
     <Suspense fallback={<div className="text-center mt-20">Carregando painel...</div>}>
