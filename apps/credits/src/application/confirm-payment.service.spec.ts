@@ -34,7 +34,7 @@ describe('ConfirmPaymentService', () => {
   });
 
   it('credita saldo e marca purchase como PAID', async () => {
-    const { purchase, qrCode: _, ...rest } = await createService.execute('user-1', 'pkg-basic', billing, 'pix');
+    const { purchase, qrCode: _ } = await createService.execute('user-1', 'pkg-basic', billing, 'pix');
     const externalId = purchase.providerReference!;
 
     await confirmService.execute(externalId);

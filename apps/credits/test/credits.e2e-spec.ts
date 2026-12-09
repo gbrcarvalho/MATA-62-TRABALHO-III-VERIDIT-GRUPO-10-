@@ -104,7 +104,7 @@ describe('Credits e2e', () => {
       .send({ packageId: 'pkg-basic', paymentProvider: 'pix', billingData: billing })
       .expect(201);
 
-    const externalId = purchaseRes.body.pixKey
+    const _externalId = purchaseRes.body.pixKey
       ? purchaseRes.body.pixKey.split('@')[0].replace('pix-key-', '')
       : null;
 
