@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { connect, type Channel, type ChannelModel, type ConsumeMessage } from 'amqplib';
-import { parseMessage } from '../../domain/message-validation.js';
+import { parseMessage } from '@veridit/contracts';
 import { MessageConsumer, MessageHandler } from '../../domain/ports/message-consumer.js';
 import { NOTIFICATIONS_CONFIG } from '../config/notifications.config.js';
 import type { NotificationsConfig } from '../config/notifications.config.js';

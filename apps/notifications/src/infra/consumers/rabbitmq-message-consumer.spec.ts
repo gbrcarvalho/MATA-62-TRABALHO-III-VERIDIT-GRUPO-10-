@@ -1,7 +1,7 @@
 import { connect, type ChannelModel, type ConsumeMessage } from 'amqplib';
 import { RabbitMQConsumer } from './rabbitmq-message-consumer.js';
 import type { NotificationsConfig } from '../config/notifications.config.js';
-import { Message } from '../../domain/message.js';
+import type { Message } from '@veridit/contracts';
 
 vi.mock('amqplib', () => ({ connect: vi.fn() }));
 

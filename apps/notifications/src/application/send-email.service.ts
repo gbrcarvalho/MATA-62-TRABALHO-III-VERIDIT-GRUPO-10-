@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Message } from '../domain/message.js';
+import type { Message } from '@veridit/contracts';
 import { EmailRenderer } from '../domain/ports/email-renderer.js';
 import { EmailSender } from '../domain/ports/email-sender.js';
 

@@ -1,4 +1,4 @@
-import { Message } from '../message.js';
+import type { Message } from '@veridit/contracts';
 
 export type MessageHandler = (message: Message) => Promise<void>;
 

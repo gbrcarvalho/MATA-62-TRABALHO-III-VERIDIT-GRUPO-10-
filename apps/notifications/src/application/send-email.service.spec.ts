@@ -1,7 +1,8 @@
 import { SendEmailService } from './send-email.service.js';
 import { EmailRenderer } from '../domain/ports/email-renderer.js';
 import { EmailSender } from '../domain/ports/email-sender.js';
-import { EmailMessage, Message } from '../domain/message.js';
+import type { Message } from '@veridit/contracts';
+import type { EmailMessage } from '../domain/message.js';
 
 const message: Message = {
   name: 'João Silva',

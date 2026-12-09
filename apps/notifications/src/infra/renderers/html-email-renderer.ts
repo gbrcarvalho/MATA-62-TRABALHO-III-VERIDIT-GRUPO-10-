@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { EmailMessage, Message } from '../../domain/message.js';
+import type { Message } from '@veridit/contracts';
+import { EmailMessage } from '../../domain/message.js';
 import { EmailRenderer } from '../../domain/ports/email-renderer.js';
 
 const BRAND_NAME = 'Veridit';

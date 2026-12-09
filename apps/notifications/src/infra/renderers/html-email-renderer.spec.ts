@@ -1,5 +1,5 @@
 import { HtmlEmailRenderer } from './html-email-renderer.js';
-import { Message } from '../../domain/message.js';
+import type { Message } from '@veridit/contracts';
 
 const message: Message = {
   name: 'João Silva',

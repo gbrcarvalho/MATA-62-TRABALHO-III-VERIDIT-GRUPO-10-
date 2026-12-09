@@ -1,2 +1,3 @@
 // Contratos compartilhados entre os serviços (ADR-012).
-export {};
+export * from './message.js';
+export * from './message-validation.js';

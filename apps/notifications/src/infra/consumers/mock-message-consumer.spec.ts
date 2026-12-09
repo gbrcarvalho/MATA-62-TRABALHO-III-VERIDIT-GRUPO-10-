@@ -1,5 +1,5 @@
 import { MockMessageConsumer } from './mock-message-consumer.js';
-import { Message } from '../../domain/message.js';
+import type { Message } from '@veridit/contracts';
 
 const message: Message = {
   name: 'João Silva',
