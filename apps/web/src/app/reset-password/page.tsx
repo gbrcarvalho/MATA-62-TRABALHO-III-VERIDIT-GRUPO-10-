@@ -3,7 +3,7 @@
 
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+//import Link from 'next/link'; erro lint unused import, verificar
 import { AuthLayout } from '@/components/AuthLayout';
 import { authService } from '@/services/auth';
 
@@ -13,7 +13,7 @@ function ResetPasswordForm() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  
+
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
@@ -58,30 +58,30 @@ function ResetPasswordForm() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">Nova Senha</label>
-          <input 
-            type="password" 
-            placeholder="Mínimo 6 caracteres" 
+          <input
+            type="password"
+            placeholder="Mínimo 6 caracteres"
             value={password}
-            onChange={e => setPassword(e.target.value)} 
-            required 
-            className="w-full px-4 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" 
+            onChange={e => setPassword(e.target.value)}
+            required
+            className="w-full px-4 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">Confirmar Nova Senha</label>
-          <input 
-            type="password" 
-            placeholder="Digite a senha novamente" 
+          <input
+            type="password"
+            placeholder="Digite a senha novamente"
             value={confirmPassword}
-            onChange={e => setConfirmPassword(e.target.value)} 
-            required 
-            className="w-full px-4 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" 
+            onChange={e => setConfirmPassword(e.target.value)}
+            required
+            className="w-full px-4 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
-        
-        <button 
-          type="submit" 
+
+        <button
+          type="submit"
           disabled={loading}
           className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
         >

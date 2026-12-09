@@ -1,7 +1,7 @@
 
 'use client';
 
-import Link from 'next/link';
+//import Link from 'next/link'; erro de linting, unused import verificar
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { Header } from '@/components/Header';
@@ -32,8 +32,8 @@ export default function CreditsPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
           {PACKAGES.map((pkg) => (
-            <div 
-              key={pkg.id} 
+            <div
+              key={pkg.id}
               className={`relative bg-white rounded-2xl p-8 flex flex-col items-center border-2 transition-transform hover:-translate-y-1 ${
                 pkg.popular ? 'border-blue-600 shadow-xl scale-105 z-10' : 'border-slate-200 shadow-sm'
               }`}
@@ -43,25 +43,25 @@ export default function CreditsPage() {
                   Mais Vendido
                 </span>
               )}
-              
+
               <h3 className="text-xl font-bold text-slate-800 mb-2">{pkg.name}</h3>
-              
+
               <div className="flex items-center gap-2 my-4">
                 <span className="text-5xl">🪙</span>
                 <span className="text-5xl font-extrabold text-slate-900">{pkg.credits}</span>
               </div>
-              
+
               <p className="text-slate-500 mb-8">créditos</p>
-              
+
               <div className="mt-auto w-full">
                 <p className="text-center text-3xl font-bold text-slate-800 mb-6">
                   R$ {pkg.price},00
                 </p>
-                <button 
+                <button
                   onClick={() => router.push(`/credits/checkout?credits=${pkg.credits}&price=${pkg.price}`)}
                   className={`w-full py-3 rounded-lg font-bold text-lg transition-colors ${
-                    pkg.popular 
-                      ? 'bg-blue-600 text-white hover:bg-blue-700' 
+                    pkg.popular
+                      ? 'bg-blue-600 text-white hover:bg-blue-700'
                       : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
                   }`}
                 >

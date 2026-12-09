@@ -53,7 +53,7 @@ export async function fetchRecords(userId: string, params: FetchParams = {}): Pr
       if (Array.isArray(data.items)) return { data: data.items, total: data.total || data.items.length };
       if (Array.isArray(data.data)) return { data: data.data, total: data.total || data.data.length };
     }
-  } catch (err) {
+  } catch {
     console.warn("Backend offline. Usando simulação local.");
   }
 
@@ -61,11 +61,11 @@ export async function fetchRecords(userId: string, params: FetchParams = {}): Pr
   return new Promise((resolve) => {
     setTimeout(() => {
       let filtered = [...MOCK_RECORDS];
-      
+
       // 1. Filtro de Busca
       if (search) {
-        filtered = filtered.filter(r => 
-          r.title.toLowerCase().includes(search.toLowerCase()) || 
+        filtered = filtered.filter(r =>
+          r.title.toLowerCase().includes(search.toLowerCase()) ||
           (r.clientName && r.clientName.toLowerCase().includes(search.toLowerCase()))
         );
       }
