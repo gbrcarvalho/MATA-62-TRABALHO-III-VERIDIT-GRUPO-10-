@@ -1,8 +1,8 @@
 # Serviço de Registros — Veridit
 
-Serviço do ecossistema Veridit responsável por **listar os registros realizados pelo usuário** (REQ-12) e **disponibilizar os detalhes de um registro** (REQ-13). O serviço é somente de leitura nesta fase: não cria registros, não executa captura e não produz artefatos de integridade.
+Serviço do ecossistema Veridit responsável por **listar os registros realizados pelo usuário** (REQ-12) e **disponibilizar os detalhes de um registro** (REQ-13). O serviço é somente de leitura: não cria registros, não executa captura e não produz artefatos de integridade.
 
-> **Escopo atual:** listagem e detalhe sobre um seed JSON carregado em memória. Captura, hash/assinatura, banco PostgreSQL e escrita de registros ainda não fazem parte desta entrega. Ver [PENDING.md](PENDING.md).
+> **Escopo atual:** listagem e detalhe sobre um seed JSON carregado em memória, banco PostgreSQL ainda não faz parte desta entrega. Ver [PENDING.md](PENDING.md).
 
 ---
 
@@ -231,8 +231,6 @@ O teste híbrido usa o seed real para integração e um `FakeRecordsRepository` 
 - [Fluxo REQ-13](../../docs/diagrams/fluxo-req-13.md)
 - [Sequência REQ-13](../../docs/diagrams/sequencia-req-13.md)
 - [UML do serviço](../../docs/diagrams/uml-records.md)
-
-Mantenha os diagramas alinhados ao código ao alterar contratos, filtros, paginação ou tratamento de erros.
 
 ---
 
