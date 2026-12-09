@@ -1,132 +1,228 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Serviço de Registros — Veridit
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Serviço do ecossistema Veridit responsável por **listar os registros realizados pelo usuário** (REQ-12) e **disponibilizar os detalhes de um registro** (REQ-13). O serviço é somente de leitura nesta fase: não cria registros, não executa captura e não produz artefatos de integridade.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+> **Escopo atual:** listagem e detalhe sobre um seed JSON carregado em memória. Captura, hash/assinatura, banco PostgreSQL e escrita de registros ainda não fazem parte desta entrega. Ver [PENDING.md](PENDING.md).
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Arquitetura
 
-## Project setup
+O app usa as camadas simples do NestJS, com o repositório atrás de uma porta:
 
-```bash
-$ pnpm install
+```text
+src/
+├── records.controller.ts          # Rotas GET /records e GET /records/:recordId
+├── records.service.ts             # Mapeia EvidenceRecord para os DTOs de saída
+├── json-records.repository.ts     # Implementação mockada sobre database/seed.json
+├── paginated-result.ts            # Envelope { items, page, pageSize, total }
+├── list-records.query.ts          # Leitura/validação de page, pageSize e status
+├── interfaces/
+│   ├── records-repository.interface.ts
+│   └── evidence-record.interface.ts
+├── dtos/
+│   ├── record-list-item.dto.ts
+│   └── record-detail.dto.ts
+├── enums/
+│   ├── record-status.enum.ts
+│   └── data-type.enum.ts
+├── app.module.ts
+└── main.ts
+
+database/seed.json                # Dados mockados carregados no boot
+test/                             # Testes e2e (Vitest + Supertest)
 ```
 
-## Compile and run the project
+Fluxo de uma requisição:
 
-```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+```text
+HTTP -> RecordsController -> RecordsService -> RecordsRepository (porta)
+                                             -> JsonRecordsRepository (seed em memória)
 ```
 
-## Run tests
+O `RecordsController` valida a presença do header `X-User-Id`; o Service aplica o mapeamento para os DTOs; o repositório filtra, ordena e pagina. O serviço **não valida JWT** — ele confia no `X-User-Id` injetado pelo API Gateway (ADR-007).
 
-```bash
-# unit tests
-$ pnpm run test
+---
 
-# e2e tests
-$ pnpm run test:e2e
+## Requisitos atendidos
 
-# test coverage
-$ pnpm run test:cov
+### REQ-12 — Listar registros
+
+`GET /records` lista apenas os registros do usuário identificado pelo header `X-User-Id`.
+
+- `page` é obrigatório e precisa ser numérico.
+- `pageSize` é opcional; o padrão é `10`.
+- `status` é opcional e aceita os nomes `IN_PROGRESS`, `COMPLETED` ou `FAILED`.
+- O repositório filtra por usuário e status **antes** de paginar.
+- O resultado é ordenado por `startedAt` decrescente.
+- `total` é a quantidade de registros filtrados, não o tamanho da página.
+- Itens retornam `recordId`, `title`, `startedAt`, `finishedAt` e `status`.
+
+Exemplo de resposta:
+
+```json
+{
+  "items": [
+    {
+      "recordId": "record-0001",
+      "title": "Registro-0001",
+      "startedAt": "2026-11-11T10:22:00.000Z",
+      "finishedAt": "2026-11-11T10:23:00.000Z",
+      "status": 1
+    }
+  ],
+  "page": 1,
+  "pageSize": 10,
+  "total": 1
+}
 ```
 
-## Deployment
+### REQ-13 — Detalhes do registro
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+`GET /records/:recordId` devolve os dados completos de um registro do próprio usuário:
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+- `recordId`
+- `title`
+- `startedAt`
+- `finishedAt`
+- `status`
+- `dataType` (tipos registrados; no seed atual, `IMAGE`/`VIDEO`)
+- `nOfImages`
+- `nOfVideos`
+- `userId` (usuário responsável)
 
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+Registro inexistente **ou de outro usuário** responde `404`, sem revelar a existência do registro alheio.
+
+Exemplo de resposta:
+
+```json
+{
+  "recordId": "record-0000",
+  "title": "Registro-0000",
+  "startedAt": "2026-11-10T20:21:00.000Z",
+  "finishedAt": "",
+  "status": 0,
+  "dataType": ["IMAGE", "IMAGE", "VIDEO"],
+  "nOfImages": 2,
+  "nOfVideos": 1,
+  "userId": "25e74d09-a55e-4ac1-b12d-3e55ef92b034"
+}
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Status e tipos
 
-## Observability
+`RecordStatus` é um enum numérico:
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+| Nome          | Valor |
+| ------------- | ----- |
+| `IN_PROGRESS` | `0`   |
+| `COMPLETED`   | `1`   |
+| `FAILED`      | `2`   |
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+A query usa o **nome** (`?status=COMPLETED`) e a resposta devolve o **código numérico**.
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+`DataType` também é um enum numérico (`IMAGE = 0`, `VIDEO = 1`), mas o seed atual usa os nomes em `dataType` para facilitar a leitura dos dados mockados.
 
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+---
+
+## Endpoints
+
+| Método | Rota                 | Acesso      | Respostas                                                              |
+| ------ | -------------------- | ----------- | ---------------------------------------------------------------------- |
+| `GET`  | `/records`           | `X-User-Id` | `200` lista paginada; `400` query inválida; `401` sem header           |
+| `GET`  | `/records/:recordId` | `X-User-Id` | `200` detalhe; `401` sem header; `404` inexistente ou de outro usuário |
+
+O API Gateway já expõe essas mesmas rotas e injeta o `X-User-Id` a partir do JWT, descartando qualquer valor enviado pelo cliente. O Serviço de Registros deve ser acessado pelo gateway, não diretamente pelo cliente.
+
+### Parâmetros de `GET /records`
+
+| Parâmetro  | Obrigatório | Padrão | Descrição                              |
+| ---------- | ----------- | ------ | -------------------------------------- |
+| `page`     | Sim         | —      | Página desejada (numérica)             |
+| `pageSize` | Não         | `10`   | Quantidade de itens por página         |
+| `status`   | Não         | —      | `IN_PROGRESS`, `COMPLETED` ou `FAILED` |
+
+---
+
+## Dados mockados
+
+O `JsonRecordsRepository` carrega `database/seed.json` no `onModuleInit` e mantém tudo em memória:
+
+- Não há escrita no arquivo.
+- Alterações em runtime não persistem entre reinícios.
+- O caminho é relativo ao diretório de execução (`./database/seed.json`).
+- O seed atual tem dois registros do usuário de demonstração `25e74d09-a55e-4ac1-b12d-3e55ef92b034`.
+
+---
+
+## Execução
+
+Pré-requisitos do monorepo: Node.js LTS e pnpm 12.18.0.
+
+Na raiz do projeto:
 
 ```bash
-$ npx @nestjs/observe link
+pnpm install
+node ./scripts/create-env.cjs
+pnpm --filter records start:dev
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
+O serviço sobe por padrão na porta `3002`.
 
 ```bash
-$ pnpm install @nestjs/observe
+pnpm --filter records start        # build + execução
+pnpm --filter records start:dev    # watch
+pnpm --filter records start:prod   # dist/main
+pnpm --filter records build
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+### Variáveis de ambiente
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+| Variável               | Padrão                  | Uso                     |
+| ---------------------- | ----------------------- | ----------------------- |
+| `RECORDS_SERVICE_PORT` | `3002`                  | Porta HTTP do serviço   |
+| `FRONTEND_URL`         | `http://localhost:3000` | Origem liberada no CORS |
 
-## Resources
+Os scripts de desenvolvimento carregam `../../.env` (raiz). O serviço não lê `JWT_SECRET`; a autenticação é responsabilidade do gateway.
 
-Check out a few resources that may come in handy when working with NestJS:
+---
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Testes
 
-## Support
+| Script                           | O que cobre                                                     |
+| -------------------------------- | --------------------------------------------------------------- |
+| `pnpm --filter records test:e2e` | 19 testes e2e de REQ-12/REQ-13 com `AppModule` real + fake repo |
+| `pnpm --filter records test`     | Testes unitários (`**/*.spec.ts`); atualmente não há nenhum     |
+| `pnpm --filter records lint`     | Oxlint com type-aware em `src/` e `test/`                       |
+| `pnpm --filter records build`    | Build NestJS                                                    |
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+Os testes e2e cobrem:
 
-## Stay in touch
+- `401` sem `X-User-Id`.
+- `400` para `page` ausente ou não numérica.
+- Isolamento por usuário na listagem e no detalhe.
+- Campos dos DTOs de lista e de detalhe.
+- Filtro por status, inclusive `IN_PROGRESS` (`0`).
+- Ordenação por `startedAt` decrescente.
+- Paginação com `total` correto e página além do fim.
+- `404` para registro de outro usuário ou inexistente.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+O teste híbrido usa o seed real para integração e um `FakeRecordsRepository` para cenários determinísticos (`test/support/fake-records.repository.ts`).
 
-## License
+---
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## Diagramas
+
+- [Fluxo REQ-12](../../docs/diagrams/fluxo-req-12.md)
+- [Sequência REQ-12](../../docs/diagrams/sequencia-req-12.md)
+- [Fluxo REQ-13](../../docs/diagrams/fluxo-req-13.md)
+- [Sequência REQ-13](../../docs/diagrams/sequencia-req-13.md)
+- [UML do serviço](../../docs/diagrams/uml-records.md)
+
+Mantenha os diagramas alinhados ao código ao alterar contratos, filtros, paginação ou tratamento de erros.
+
+---
+
+## Limitações conhecidas
+
+Consulte [PENDING.md](PENDING.md) para persistência real, integração com a captura, caminho do seed, validação de query e demais dívidas técnicas.

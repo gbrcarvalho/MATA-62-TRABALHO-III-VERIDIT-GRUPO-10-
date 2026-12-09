@@ -1,6 +1,6 @@
 # Diagrama de sequência — REQ 12: Listar Registros
 
-O API Gateway aparece para mostrar de onde vem o `X-User-Id`, mas ainda não faz parte da implementação.
+O API Gateway já faz parte da implementação das rotas de registros: valida o JWT, extrai o `sub` do token e injeta `X-User-Id` na chamada ao Serviço de Registros. O serviço não valida JWT; ele apenas exige o header.
 
 ```mermaid
 sequenceDiagram
@@ -16,17 +16,22 @@ sequenceDiagram
     alt JWT inválido ou ausente
         G-->>U: 401 Não autenticado
     else JWT válido
-        G->>C: GET /records com X-User-Id
+        G->>C: GET /records com X-User-Id e query
         alt Cabeçalho X-User-Id ausente
             C-->>G: 401 Não autenticado
             G-->>U: 401 Não autenticado
         else Cabeçalho presente
-            C->>S: list(userId, page, pageSize, status)
-            S->>R: findByUser(userId, status, page, pageSize)
-            R-->>S: Página de EvidenceRecord (mais recentes primeiro)
-            S-->>C: Página de RecordListItemDto
-            C-->>G: 200 lista paginada
-            G-->>U: 200 lista paginada
+            alt page ausente ou não numérica
+                C-->>G: 400 Requisição inválida
+                G-->>U: 400 Requisição inválida
+            else page válida
+                C->>S: list(userId, query)
+                S->>R: findByUser(userId, query)
+                R-->>S: Página filtrada de EvidenceRecord (mais recentes primeiro)
+                S-->>C: Página de RecordListItemDto
+                C-->>G: 200 { items, page, pageSize, total }
+                G-->>U: 200 lista paginada
+            end
         end
     end
 ```

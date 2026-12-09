@@ -31,3 +31,70 @@ When a task depends on how the app behaves in production - an error users hit, a
 
 - The Observe MCP server answers those questions directly: errors with their traces and logs, slow operations, jobs, and what a release changed (`find_regressions`, `diff_release`). It is included on the Pro plan and above. In Claude Code: `claude mcp add observe --transport http https://observe-api.nestjs.com/mcp`, and the client opens a browser to approve. Other clients: https://www.observe.nestjs.com/documentation/mcp
 - Without it, the user can open the request or error in the Observe dashboard and click **Copy agent prompt**, which hands over that page's trace, stack and logs as text.
+
+## Serviço de Registros (REQ-12 e REQ-13)
+
+Este app implementa **somente leitura** de registros:
+
+- **REQ-12**: `GET /records` lista registros do usuário.
+- **REQ-13**: `GET /records/:recordId` devolve o detalhe de um registro do usuário.
+
+Não há criação de registros, captura, integridade, escrita em banco nem produtores de eventos nesta fase. Consulte `README.md` para o estado atual e `PENDING.md` para as dívidas.
+
+### Estrutura e fluxo
+
+```text
+RecordsController -> RecordsService -> RecordsRepository (porta)
+                                     -> JsonRecordsRepository (seed em memória)
+```
+
+- `src/records.controller.ts`: rotas, validação do header `X-User-Id` e mapeamento de erros HTTP.
+- `src/records.service.ts`: converte `EvidenceRecord` em `RecordListItemDto`/`RecordDetailDto`.
+- `src/json-records.repository.ts`: filtra, ordena e pagina sobre `database/seed.json`.
+- `src/list-records.query.ts`: lê `page`, `pageSize` (padrão `10`) e `status`.
+- `src/paginated-result.ts`: envelope `{ items, page, pageSize, total }` (usa `toJSON` para expor `items`).
+- `src/interfaces/`: porta `RecordsRepository` e tipo `EvidenceRecord`.
+
+### Contratos e regras
+
+- O serviço **não valida JWT**. Ele confia no header `X-User-Id` injetado pelo API Gateway (ADR-007); sem o header responde `401`.
+- A listagem sempre filtra por `userId` e, se `status` for informado, também por status **antes** de paginar.
+- A ordenação é por `startedAt` decrescente; `total` é a quantidade filtrada.
+- `status` na query usa nomes (`IN_PROGRESS`, `COMPLETED`, `FAILED`); na resposta é o código numérico (`0`, `1`, `2`). Cuidado: `IN_PROGRESS` é `0`, então nunca use `if (status)` para decidir se o filtro existe — use `status !== undefined`.
+- `page` é obrigatório e precisa ser numérico; caso contrário, `400`.
+- Detalhe de registro inexistente ou de outro usuário responde `404` (o repositório retorna `undefined`; o controller lança `NotFoundException`).
+- `finishedAt` ausente é serializado como string vazia (`''`).
+- `dataType` no seed usa nomes (`IMAGE`/`VIDEO`), embora o enum TypeScript seja numérico. Não assuma que o seed segue o tipo em runtime.
+
+### Dados
+
+- O `JsonRecordsRepository` carrega `./database/seed.json` no `onModuleInit` e mantém os dados em memória; não há escrita.
+- O caminho é relativo ao diretório de execução. Rode os scripts via `pnpm --filter records ...` para que o cwd seja `apps/records`.
+- O usuário de demonstração do seed é `25e74d09-a55e-4ac1-b12d-3e55ef92b034`.
+
+### Testes
+
+- Não há testes unitários; os testes existentes são e2e.
+- `test/list-records.e2e-spec.ts` cobre REQ-12.
+- `test/record-detail.e2e-spec.ts` cobre REQ-13.
+- `test/support/fake-records.repository.ts` permite cenários determinísticos via `overrideProvider(RECORDS_REPOSITORY)`.
+- Comandos: `pnpm --filter records test:e2e`, `pnpm --filter records lint`, `pnpm --filter records build`.
+
+### Diagramas e documentação
+
+Mantenha alinhados ao código:
+
+- `docs/diagrams/fluxo-req-12.md`
+- `docs/diagrams/sequencia-req-12.md`
+- `docs/diagrams/fluxo-req-13.md`
+- `docs/diagrams/sequencia-req-13.md`
+- `docs/diagrams/uml-records.md`
+
+Ao alterar contratos, filtros, paginação ou erros, atualize `README.md`, `PENDING.md` e os diagramas correspondentes.
+
+### Armadilhas conhecidas
+
+- `start:prod` está com `node dist/main --env-file=../../.env`; o Node espera `node --env-file=../../.env dist/main`.
+- A validação de query não rejeita `page=0`, páginas negativas ou `pageSize` negativo.
+- O serviço não deve ser exposto diretamente: qualquer cliente poderia falsificar `X-User-Id`.
+- O seed não é validado; JSON inválido quebra o boot.
