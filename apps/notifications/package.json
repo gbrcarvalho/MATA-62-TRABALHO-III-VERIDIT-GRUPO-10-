@@ -15,7 +15,8 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "test:integration": "vitest run --config ./vitest.config.integration.ts"
+    "test:integration": "vitest run --config ./vitest.config.integration.ts",
+    "mail:dev": "maildev --smtp 1025 --ip 127.0.0.1 --web 1080 --web-ip 127.0.0.1"
   },
   "dependencies": {
     "@veridit/contracts": "workspace:*",
