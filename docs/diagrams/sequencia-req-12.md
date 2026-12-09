@@ -8,8 +8,9 @@ sequenceDiagram
     actor U as Usuário
     participant G as API Gateway
     participant C as RecordsController
-    participant S as RecordsService
-    participant R as RecordsRepository (mock JSON)
+    participant S as ListRecordsService
+    participant R as RecordsRepository (porta)
+    participant J as JsonRecordsRepository (seed)
 
     U->>G: GET /records?page=1&status=COMPLETED (Bearer JWT)
     G->>G: Valida o JWT, extrai o userId e remove X-User-Id vindo do cliente
@@ -21,14 +22,18 @@ sequenceDiagram
             C-->>G: 401 Não autenticado
             G-->>U: 401 Não autenticado
         else Cabeçalho presente
+            C->>C: parseListRecordsQuery(query)<br/>page obrigatória, pageSize padrão 10
             alt page ausente ou não numérica
-                C-->>G: 400 Requisição inválida
+                C-->>G: 400 Requisição inválida (InvalidRecordsQuery)
                 G-->>U: 400 Requisição inválida
             else page válida
-                C->>S: list(userId, query)
-                S->>R: findByUser(userId, query)
-                R-->>S: Página filtrada de EvidenceRecord (mais recentes primeiro)
-                S-->>C: Página de RecordListItemDto
+                C->>S: execute(userId, ListRecordsQuery)
+                S->>R: findPageByUser(userId, query)
+                R->>J: consulta o seed em memória
+                J-->>R: registros do usuário
+                R-->>S: Page de EvidenceRecord<br/>(filtrado por usuário/status, ordenado por startedAt desc)
+                S-->>C: Page de EvidenceRecord
+                C->>C: PaginatedRecordsDto.fromPage(page, RecordListItemDto.fromRecord)
                 C-->>G: 200 { items, page, pageSize, total }
                 G-->>U: 200 lista paginada
             end

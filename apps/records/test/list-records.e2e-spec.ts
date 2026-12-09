@@ -4,9 +4,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
-import { RecordStatus } from '../src/enums/record-status.enum.js';
-import { RECORDS_REPOSITORY } from '../src/interfaces/records-repository.interface.js';
-import { ListRecordsQuery } from '../src/list-records.query.js';
+import { ListRecordsQuery } from '../src/domain/list-records.query.js';
+import { RecordsRepository } from '../src/domain/ports/records.repository.js';
+import { RecordStatus } from '../src/domain/record-status.js';
 import {
   DEMO_USER_ID,
   FakeRecordsRepository,
@@ -190,7 +190,7 @@ describe('GET /records (e2e) — contrato entre service e repositório', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(RECORDS_REPOSITORY)
+      .overrideProvider(RecordsRepository)
       .useValue(repository)
       .compile();
     app = moduleRef.createNestApplication();

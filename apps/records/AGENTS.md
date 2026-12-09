@@ -44,16 +44,20 @@ Não há criação de registros, captura, integridade, escrita em banco nem prod
 ### Estrutura e fluxo
 
 ```text
-RecordsController -> RecordsService -> RecordsRepository (porta)
-                                     -> JsonRecordsRepository (seed em memória)
+RecordsController -> ListRecordsService / GetRecordDetailService
+                  -> RecordsRepository (porta abstrata)
+                  -> JsonRecordsRepository (seed em memória)
 ```
 
-- `src/records.controller.ts`: rotas, validação do header `X-User-Id` e mapeamento de erros HTTP.
-- `src/records.service.ts`: converte `EvidenceRecord` em `RecordListItemDto`/`RecordDetailDto`.
-- `src/json-records.repository.ts`: filtra, ordena e pagina sobre `database/seed.json`.
-- `src/list-records.query.ts`: lê `page`, `pageSize` (padrão `10`) e `status`.
-- `src/paginated-result.ts`: envelope `{ items, page, pageSize, total }` (usa `toJSON` para expor `items`).
-- `src/interfaces/`: porta `RecordsRepository` e tipo `EvidenceRecord`.
+- `src/domain/`: enums `RecordStatus`/`DataType`, tipo `EvidenceRecord`, `ListRecordsQuery`, `Page<T>`, erros de domínio e a porta `RecordsRepository`.
+- `src/domain/ports/records.repository.ts`: porta abstrata, usada como token de injeção (sem `Symbol`/`@Inject`).
+- `src/application/list-records.service.ts`: caso de uso de listagem; delega à porta.
+- `src/application/get-record-detail.service.ts`: caso de uso de detalhe; lança `RecordNotFound` quando não encontra.
+- `src/infra/controllers/records.controller.ts`: rotas, header `X-User-Id`, parsing da query e mapeamento para DTOs.
+- `src/infra/dtos/`: DTOs de resposta, envelope paginado e `parse-list-records-query.ts`.
+- `src/infra/filters/records-exception.filter.ts`: traduz erros de domínio para `404`/`400`.
+- `src/infra/repositories/json-records.repository.ts`: implementa a porta e opera sobre `database/seed.json`.
+- `src/records.module.ts`: wiring dos controllers, services e adapter; `app.module.ts` apenas importa esse módulo.
 
 ### Contratos e regras
 
@@ -61,8 +65,8 @@ RecordsController -> RecordsService -> RecordsRepository (porta)
 - A listagem sempre filtra por `userId` e, se `status` for informado, também por status **antes** de paginar.
 - A ordenação é por `startedAt` decrescente; `total` é a quantidade filtrada.
 - `status` na query usa nomes (`IN_PROGRESS`, `COMPLETED`, `FAILED`); na resposta é o código numérico (`0`, `1`, `2`). Cuidado: `IN_PROGRESS` é `0`, então nunca use `if (status)` para decidir se o filtro existe — use `status !== undefined`.
-- `page` é obrigatório e precisa ser numérico; caso contrário, `400`.
-- Detalhe de registro inexistente ou de outro usuário responde `404` (o repositório retorna `undefined`; o controller lança `NotFoundException`).
+- `page` é obrigatório e precisa ser numérico; caso contrário, o parser lança `InvalidRecordsQuery` e o filtro responde `400`.
+- Detalhe de registro inexistente ou de outro usuário responde `404`: o repositório retorna `undefined`, o `GetRecordDetailService` lança `RecordNotFound` e o filtro traduz para HTTP.
 - `finishedAt` ausente é serializado como string vazia (`''`).
 - `dataType` no seed usa nomes (`IMAGE`/`VIDEO`), embora o enum TypeScript seja numérico. Não assuma que o seed segue o tipo em runtime.
 
@@ -74,11 +78,11 @@ RecordsController -> RecordsService -> RecordsRepository (porta)
 
 ### Testes
 
-- Não há testes unitários; os testes existentes são e2e.
+- `pnpm --filter records test` roda os testes unitários (`src/**/*.spec.ts`): services, parser e filtro.
 - `test/list-records.e2e-spec.ts` cobre REQ-12.
 - `test/record-detail.e2e-spec.ts` cobre REQ-13.
-- `test/support/fake-records.repository.ts` permite cenários determinísticos via `overrideProvider(RECORDS_REPOSITORY)`.
-- Comandos: `pnpm --filter records test:e2e`, `pnpm --filter records lint`, `pnpm --filter records build`.
+- `test/support/fake-records.repository.ts` implementa a porta e permite cenários determinísticos via `overrideProvider(RecordsRepository)`.
+- Comandos: `pnpm --filter records test`, `pnpm --filter records test:e2e`, `pnpm --filter records lint`, `pnpm --filter records build`.
 
 ### Diagramas e documentação
 

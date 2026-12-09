@@ -62,7 +62,7 @@ O Node espera a flag antes do script (`node --env-file=../../.env dist/main`). N
 - `pageSize` aceita valores negativos; `pageSize=0` cai no padrão `10`.
 - `status` inválido é ignorado silenciosamente (sem `400`).
 - `status` numérico (`0`, `1`, `2`) não é interpretado; apenas os nomes do enum funcionam.
-- As mensagens de erro de `ListRecordsQuery` estão em inglês e o controller encapsula um `Error` em `BadRequestException`, o que pode gerar um corpo de erro pouco amigável.
+- As mensagens de erro do `parseListRecordsQuery` (`InvalidRecordsQuery`) estão em português, mas o valor bruto da query não é validado com `class-validator`/Standard Schema; a validação é manual.
 - Não há limite máximo de `pageSize`.
 
 ---
@@ -86,7 +86,7 @@ O Node espera a flag antes do script (`node --env-file=../../.env dist/main`). N
 
 ## 8. Testes
 
-- Só existem testes e2e; não há testes unitários de `ListRecordsQuery`, `PaginatedResult` ou do repositório.
+- Os testes unitários cobrem os application services, o parser de query e o filtro de exceções; faltam testes unitários do `JsonRecordsRepository` e dos DTOs.
 - Os testes e2e dependem do seed e do diretório `apps/records` como cwd.
 - Não há testes de carga/performance para listagens grandes.
 - Não há testes de contrato compartilhados com o API Gateway ou o frontend.

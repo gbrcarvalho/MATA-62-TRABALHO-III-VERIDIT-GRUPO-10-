@@ -8,8 +8,10 @@ sequenceDiagram
     actor U as Usuário
     participant G as API Gateway
     participant C as RecordsController
-    participant S as RecordsService
-    participant R as RecordsRepository (mock JSON)
+    participant S as GetRecordDetailService
+    participant R as RecordsRepository (porta)
+    participant J as JsonRecordsRepository (seed)
+    participant F as RecordsExceptionFilter
 
     U->>G: GET /records/:recordId (Bearer JWT)
     G->>G: Valida o JWT, extrai o userId e remove X-User-Id vindo do cliente
@@ -21,17 +23,23 @@ sequenceDiagram
             C-->>G: 401 Não autenticado
             G-->>U: 401 Não autenticado
         else Cabeçalho presente
-            C->>S: getById(userId, recordId)
+            C->>S: execute(userId, recordId)
             S->>R: findByIdAndUser(recordId, userId)
+            R->>J: consulta o seed em memória
             alt Registro não existe ou pertence a outro usuário
+                J-->>R: undefined
                 R-->>S: undefined
-                S-->>C: undefined
-                C-->>G: 404 Não encontrado
+                S->>S: lança RecordNotFound
+                S-->>C: RecordNotFound
+                C->>F: catch(RecordNotFound)
+                F-->>G: 404 Não encontrado
                 G-->>U: 404 Não encontrado
             else Registro do próprio usuário
+                J-->>R: EvidenceRecord
                 R-->>S: EvidenceRecord
-                S-->>C: RecordDetailDto
-                C-->>G: 200 detalhes
+                S-->>C: EvidenceRecord
+                C->>C: RecordDetailDto.fromRecord(record)
+                C-->>G: 200 RecordDetailDto
                 G-->>U: 200 detalhes
             end
         end

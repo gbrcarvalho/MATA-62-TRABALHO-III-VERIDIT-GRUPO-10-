@@ -21,8 +21,8 @@ classDiagram
         +string recordId
         +string userId
         +string title
-        +Date startedAt
-        +Date finishedAt
+        +string startedAt
+        +string finishedAt
         +RecordStatus status
         +List~DataType~ dataType
         +number nOfImages
@@ -37,7 +37,7 @@ classDiagram
     }
     note for ListRecordsQuery "status é opcional. Ordenação fixa por startedAt decrescente"
 
-    class PaginatedResult~T~ {
+    class Page~T~ {
         +List~T~ items
         +number page
         +number pageSize
@@ -50,6 +50,7 @@ classDiagram
         +string startedAt
         +string finishedAt
         +RecordStatus status
+        +fromRecord(record) RecordListItemDto
     }
 
     class RecordDetailDto {
@@ -62,23 +63,35 @@ classDiagram
         +number nOfImages
         +number nOfVideos
         +string userId
+        +fromRecord(record) RecordDetailDto
     }
     note for RecordDetailDto "Datas como string ISO 8601 em UTC. userId é o usuário responsável"
 
+    class PaginatedRecordsDto~T~ {
+        +List~T~ items
+        +number page
+        +number pageSize
+        +number total
+        +fromPage(page, mapItem) PaginatedRecordsDto
+    }
+
     class RecordsController {
-        +list(userIdHeader, query) PaginatedResult~RecordListItemDto~
+        +list(userIdHeader, query) PaginatedRecordsDto~RecordListItemDto~
         +getById(userIdHeader, recordId) RecordDetailDto
     }
-    note for RecordsController "Lê X-User-Id e responde 401 se ausente"
+    note for RecordsController "Lê X-User-Id, responde 401 se ausente e usa RecordsExceptionFilter"
 
-    class RecordsService {
-        +list(userId, query) PaginatedResult~RecordListItemDto~
-        +getById(userId, recordId) RecordDetailDto
+    class ListRecordsService {
+        +execute(userId, query) Page~EvidenceRecord~
+    }
+
+    class GetRecordDetailService {
+        +execute(userId, recordId) EvidenceRecord
     }
 
     class RecordsRepository {
-        <<interface>>
-        +findByUser(userId, query) PaginatedResult~EvidenceRecord~
+        <<abstract>>
+        +findPageByUser(userId, query) Page~EvidenceRecord~
         +findByIdAndUser(recordId, userId) EvidenceRecord
     }
 
@@ -91,16 +104,38 @@ classDiagram
         <<exception>>
     }
 
-    RecordsController --> RecordsService : usa
+    class InvalidRecordsQuery {
+        <<exception>>
+    }
+
+    class RecordsExceptionFilter {
+        +catch(exception, host) void
+    }
+
+    RecordsController --> ListRecordsService : usa
+    RecordsController --> GetRecordDetailService : usa
     RecordsController ..> ListRecordsQuery : recebe
-    RecordsService --> RecordsRepository : depende de
+    RecordsController ..> PaginatedRecordsDto : devolve
+    RecordsController ..> RecordListItemDto : mapeia
+    RecordsController ..> RecordDetailDto : mapeia
+    RecordsController ..> RecordsExceptionFilter : usa
+
+    ListRecordsService --> RecordsRepository : depende de
+    GetRecordDetailService --> RecordsRepository : depende de
+    GetRecordDetailService ..> RecordNotFound : lança
+
     JsonRecordsRepository ..|> RecordsRepository : implementa
     JsonRecordsRepository o-- EvidenceRecord : mantém
+
     RecordsRepository ..> EvidenceRecord : devolve
-    RecordsService ..> RecordListItemDto : produz
-    RecordsService ..> RecordDetailDto : produz
-    RecordsService ..> RecordNotFound : lança
-    RecordsService ..> PaginatedResult : devolve
+    RecordsRepository ..> Page : devolve
+    ListRecordsService ..> Page : devolve
+
+    RecordsExceptionFilter ..> RecordNotFound : traduz para 404
+    RecordsExceptionFilter ..> InvalidRecordsQuery : traduz para 400
+
+    PaginatedRecordsDto o-- RecordListItemDto : contém
+
     EvidenceRecord --> RecordStatus
     EvidenceRecord --> DataType
     RecordListItemDto --> RecordStatus

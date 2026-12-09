@@ -1,4 +1,4 @@
 export enum DataType {
-    IMAGE,
-    VIDEO
+  IMAGE,
+  VIDEO,
 }

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
-import { RecordStatus } from '../src/enums/record-status.enum.js';
+import { RecordStatus } from '../src/domain/record-status.js';
 import { DEMO_USER_ID, OTHER_USER_ID } from './support/fake-records.repository.js';
 
 const DETAIL_FIELDS = [

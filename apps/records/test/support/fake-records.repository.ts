@@ -1,9 +1,9 @@
-import { DataType } from '../../src/enums/data-type.enum.js';
-import { RecordStatus } from '../../src/enums/record-status.enum.js';
-import type { EvidenceRecord } from '../../src/interfaces/evidence-record.interface.js';
-import type { RecordsRepository } from '../../src/interfaces/records-repository.interface.js';
-import type { ListRecordsQuery } from '../../src/list-records.query.js';
-import { PaginatedResult } from '../../src/paginated-result.js';
+import { DataType } from '../../src/domain/data-type.js';
+import type { EvidenceRecord } from '../../src/domain/evidence-record.js';
+import type { ListRecordsQuery } from '../../src/domain/list-records.query.js';
+import type { Page } from '../../src/domain/page.js';
+import { RecordsRepository } from '../../src/domain/ports/records.repository.js';
+import { RecordStatus } from '../../src/domain/record-status.js';
 
 /** Mesmo id do usuário de demonstração em `database/seed.json`. */
 export const DEMO_USER_ID = '25e74d09-a55e-4ac1-b12d-3e55ef92b034';
@@ -26,7 +26,7 @@ const makeRecord = (
  * Repositório fake usado no e2e para cenários que o seed não cobre:
  * total maior que a página, usuários distintos e registros com todos os campos.
  */
-export class FakeRecordsRepository implements RecordsRepository {
+export class FakeRecordsRepository extends RecordsRepository {
   readonly records: EvidenceRecord[] = [
     makeRecord({
       recordId: 'fake-0000',
@@ -62,22 +62,22 @@ export class FakeRecordsRepository implements RecordsRepository {
     this.lastQuery = undefined;
   }
 
-  async findByUser(
+  async findPageByUser(
     userId: string,
     query: ListRecordsQuery,
-  ): Promise<PaginatedResult<EvidenceRecord>> {
+  ): Promise<Page<EvidenceRecord>> {
     this.lastQuery = { userId, query };
 
     const filtered = this.records.filter((record) => record.userId === userId);
     const start = (query.page - 1) * query.pageSize;
     const items = filtered.slice(start, start + query.pageSize);
 
-    return new PaginatedResult(
+    return {
       items,
-      query.page,
-      query.pageSize,
-      this.totalOverride ?? filtered.length,
-    );
+      page: query.page,
+      pageSize: query.pageSize,
+      total: this.totalOverride ?? filtered.length,
+    };
   }
 
   async findByIdAndUser(recordId: string, userId: string): Promise<EvidenceRecord | undefined> {

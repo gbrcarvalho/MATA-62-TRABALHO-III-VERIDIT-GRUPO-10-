@@ -8,39 +8,52 @@ Serviço do ecossistema Veridit responsável por **listar os registros realizado
 
 ## Arquitetura
 
-O app usa as camadas simples do NestJS, com o repositório atrás de uma porta:
+O app segue **Ports & Adapters**, com o domínio isolado de Nest e HTTP:
 
 ```text
 src/
-├── records.controller.ts          # Rotas GET /records e GET /records/:recordId
-├── records.service.ts             # Mapeia EvidenceRecord para os DTOs de saída
-├── json-records.repository.ts     # Implementação mockada sobre database/seed.json
-├── paginated-result.ts            # Envelope { items, page, pageSize, total }
-├── list-records.query.ts          # Leitura/validação de page, pageSize e status
-├── interfaces/
-│   ├── records-repository.interface.ts
-│   └── evidence-record.interface.ts
-├── dtos/
-│   ├── record-list-item.dto.ts
-│   └── record-detail.dto.ts
-├── enums/
-│   ├── record-status.enum.ts
-│   └── data-type.enum.ts
+├── domain/
+│   ├── data-type.ts
+│   ├── evidence-record.ts
+│   ├── list-records.query.ts
+│   ├── page.ts
+│   ├── record-status.ts
+│   ├── errors.ts
+│   └── ports/
+│       └── records.repository.ts   # Porta abstrata
+├── application/
+│   ├── list-records.service.ts
+│   └── get-record-detail.service.ts
+├── infra/
+│   ├── controllers/
+│   │   └── records.controller.ts
+│   ├── dtos/
+│   │   ├── parse-list-records-query.ts
+│   │   ├── paginated-records.dto.ts
+│   │   ├── record-list-item.dto.ts
+│   │   └── record-detail.dto.ts
+│   ├── filters/
+│   │   └── records-exception.filter.ts
+│   └── repositories/
+│       └── json-records.repository.ts
+├── records.module.ts
 ├── app.module.ts
 └── main.ts
 
-database/seed.json                # Dados mockados carregados no boot
-test/                             # Testes e2e (Vitest + Supertest)
+database/seed.json                  # Dados mockados carregados no boot
+test/                               # Testes e2e (Vitest + Supertest)
 ```
 
 Fluxo de uma requisição:
 
 ```text
-HTTP -> RecordsController -> RecordsService -> RecordsRepository (porta)
-                                             -> JsonRecordsRepository (seed em memória)
+HTTP -> RecordsController
+      -> ListRecordsService / GetRecordDetailService
+      -> RecordsRepository (porta abstrata)
+      -> JsonRecordsRepository (seed em memória)
 ```
 
-O `RecordsController` valida a presença do header `X-User-Id`; o Service aplica o mapeamento para os DTOs; o repositório filtra, ordena e pagina. O serviço **não valida JWT** — ele confia no `X-User-Id` injetado pelo API Gateway (ADR-007).
+O `RecordsController` valida o header `X-User-Id`, converte a query HTTP e mapeia as entidades para DTOs. Os application services dependem apenas da porta `RecordsRepository`; o `JsonRecordsRepository` implementa a porta e concentra filtro, ordenação e paginação. Erros de domínio (`RecordNotFound`, `InvalidRecordsQuery`) são traduzidos para HTTP pelo `RecordsExceptionFilter`. O serviço **não valida JWT** — ele confia no `X-User-Id` injetado pelo API Gateway (ADR-007).
 
 ---
 
@@ -192,7 +205,7 @@ Os scripts de desenvolvimento carregam `../../.env` (raiz). O serviço não lê 
 | Script                           | O que cobre                                                     |
 | -------------------------------- | --------------------------------------------------------------- |
 | `pnpm --filter records test:e2e` | 19 testes e2e de REQ-12/REQ-13 com `AppModule` real + fake repo |
-| `pnpm --filter records test`     | Testes unitários (`**/*.spec.ts`); atualmente não há nenhum     |
+| `pnpm --filter records test`     | 10 testes unitários de services, parser e filtro                |
 | `pnpm --filter records lint`     | Oxlint com type-aware em `src/` e `test/`                       |
 | `pnpm --filter records build`    | Build NestJS                                                    |
 
