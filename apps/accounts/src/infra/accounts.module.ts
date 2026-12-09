@@ -1,6 +1,13 @@
-import { Module, ValidationPipe } from '@nestjs/common';
+import { Logger, Module, ValidationPipe, type Provider } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import {
+  EmailQueuePublisher,
+  InMemoryEmailQueuePublisher,
+  RabbitMqEmailQueuePublisher,
+  loadEmailQueueConfig,
+  type EmailQueueLogger,
+} from '@veridit/messaging';
 import { CreateAccountService } from '../application/create-account.service.js';
 import { LoginService } from '../application/login.service.js';
 import { RequestPasswordResetService } from '../application/request-password-reset.service.js';
@@ -22,13 +29,39 @@ import { AccountsExceptionFilter } from './filters/accounts-exception.filter.js'
 import { BrevoPasswordResetNotifier } from './password-reset/brevo-password-reset-notifier.service.js';
 import { ConsolePasswordResetNotifier } from './password-reset/console-password-reset-notifier.service.js';
 import { CryptoPasswordResetTokenGenerator } from './password-reset/crypto-password-reset-token-generator.service.js';
+import { EmailQueueLifecycle } from './password-reset/email-queue.lifecycle.js';
 import { InMemoryPasswordResetTokenRepository } from './password-reset/in-memory-password-reset-token.repository.js';
 import { MAIL_CONFIG, loadMailConfig } from './password-reset/mail.config.js';
 import { PasswordResetController } from './password-reset/password-reset.controller.js';
+import { QueuePasswordResetNotifier } from './password-reset/queue-password-reset-notifier.service.js';
 import { BcryptPasswordHasher } from './security/bcrypt-password-hasher.service.js';
 
 const jwtConfig = loadJwtConfig();
 const mailConfig = loadMailConfig();
+const queueConfig = mailConfig.provider === 'queue' ? loadEmailQueueConfig() : undefined;
+
+const passwordResetNotifierProvider = {
+  provide: PasswordResetNotifier,
+  useClass:
+    mailConfig.provider === 'brevo'
+      ? BrevoPasswordResetNotifier
+      : mailConfig.provider === 'queue'
+        ? QueuePasswordResetNotifier
+        : ConsolePasswordResetNotifier,
+};
+
+const emailQueueProviders: Provider[] = queueConfig
+  ? [
+      {
+        provide: EmailQueuePublisher,
+        useFactory: () =>
+          queueConfig.provider === 'rabbitmq'
+            ? new RabbitMqEmailQueuePublisher(queueConfig, { logger: createEmailQueueLogger() })
+            : new InMemoryEmailQueuePublisher(createEmailQueueLogger()),
+      },
+      EmailQueueLifecycle,
+    ]
+  : [];
 
 @Module({
   imports: [
