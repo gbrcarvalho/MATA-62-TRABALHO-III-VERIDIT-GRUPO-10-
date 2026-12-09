@@ -73,4 +73,14 @@ describe('InMemoryEmailQueuePublisher', () => {
 
     expect(publisher.published).toEqual([]);
   });
+
+  it('fecha sem falhar e preserva as mensagens em memória', async () => {
+    const publisher = new InMemoryEmailQueuePublisher(createLogger());
+
+    await publisher.publish(message());
+
+    await expect(publisher.close()).resolves.toBeUndefined();
+    await expect(publisher.close()).resolves.toBeUndefined();
+    expect(publisher.published).toHaveLength(1);
+  });
 });

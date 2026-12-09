@@ -29,4 +29,8 @@ export class InMemoryEmailQueuePublisher extends EmailQueuePublisher {
   clear(): void {
     this.messages.length = 0;
   }
+
+  async close(): Promise<void> {
+    // Sem conexão com broker; nada a liberar.
+  }
 }

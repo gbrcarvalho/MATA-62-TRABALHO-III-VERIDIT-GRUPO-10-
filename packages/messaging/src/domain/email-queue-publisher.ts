@@ -6,4 +6,10 @@ import type { Message } from '@veridit/contracts';
  */
 export abstract class EmailQueuePublisher {
   abstract publish(message: Message): Promise<void>;
+
+  /**
+   * Libera recursos de transporte (conexão/canal). Deve ser idempotente: chamar
+   * mais de uma vez não pode falhar. Adaptadores sem recursos fazem no-op.
+   */
+  abstract close(): Promise<void>;
 }
