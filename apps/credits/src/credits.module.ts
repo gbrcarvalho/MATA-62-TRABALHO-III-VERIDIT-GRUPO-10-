@@ -15,8 +15,7 @@ import { PaymentGateway } from './domain/ports/payment.gateway.js';
 import { InMemoryPaymentGateway } from './infra/gateways/in-memory-payment.gateway.js';
 
 // Queue
-import { EmailQueuePublisher } from './domain/ports/email-queue.publisher.js';
-import { InMemoryEmailQueuePublisher } from './infra/queue/in-memory-email-queue.publisher.js';
+import { EmailQueuePublisher, InMemoryEmailQueuePublisher } from '@veridit/messaging';
 
 // Services
 import { ListPackagesService } from './application/list-packages.service.js';

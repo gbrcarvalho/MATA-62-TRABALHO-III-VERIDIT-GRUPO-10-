@@ -2,16 +2,23 @@ import { ConfirmPaymentService } from './confirm-payment.service.js';
 import { InMemoryCreditPackageRepository } from '../infra/repositories/in-memory-credit-package.repository.js';
 import { InMemoryPurchaseRepository } from '../infra/repositories/in-memory-purchase.repository.js';
 import { InMemoryCreditBalanceRepository } from '../infra/repositories/in-memory-credit-balance.repository.js';
-import { InMemoryEmailQueuePublisher } from '../infra/queue/in-memory-email-queue.publisher.js';
+import { InMemoryEmailQueuePublisher } from '@veridit/messaging';
 import { InMemoryPaymentGateway } from '../infra/gateways/in-memory-payment.gateway.js';
 import { CreatePurchaseService } from './create-purchase.service.js';
 import { PurchaseNotFound } from '../domain/errors.js';
 import { BillingData } from '../domain/billing-data.type.js';
 
 const billing: BillingData = {
-  fullName: 'João Silva', email: 'joao@example.com', phone: '11999999999',
-  cpf: '12345678901', zipCode: '01310100', address: 'Av. Paulista',
-  number: '1000', neighborhood: 'Bela Vista', city: 'São Paulo', state: 'SP',
+  fullName: 'João Silva',
+  email: 'joao@example.com',
+  phone: '11999999999',
+  cpf: '12345678901',
+  zipCode: '01310100',
+  address: 'Av. Paulista',
+  number: '1000',
+  neighborhood: 'Bela Vista',
+  city: 'São Paulo',
+  state: 'SP',
 };
 
 describe('ConfirmPaymentService', () => {
@@ -26,7 +33,7 @@ describe('ConfirmPaymentService', () => {
     const packageRepo = new InMemoryCreditPackageRepository();
     purchaseRepo = new InMemoryPurchaseRepository();
     balanceRepo = new InMemoryCreditBalanceRepository();
-    emailQueue = new InMemoryEmailQueuePublisher();
+    emailQueue = new InMemoryEmailQueuePublisher({ warn: vi.fn() });
     gateway = new InMemoryPaymentGateway();
 
     createService = new CreatePurchaseService(packageRepo, purchaseRepo, gateway);
@@ -34,7 +41,12 @@ describe('ConfirmPaymentService', () => {
   });
 
   it('credita saldo e marca purchase como PAID', async () => {
-    const { purchase, qrCode: _ } = await createService.execute('user-1', 'pkg-basic', billing, 'pix');
+    const { purchase, qrCode: _ } = await createService.execute(
+      'user-1',
+      'pkg-basic',
+      billing,
+      'pix',
+    );
     const externalId = purchase.providerReference!;
 
     await confirmService.execute(externalId);
@@ -62,9 +74,15 @@ describe('ConfirmPaymentService', () => {
     const { purchase } = await createService.execute('user-1', 'pkg-basic', billing, 'pix');
     await confirmService.execute(purchase.providerReference!);
 
-    expect(emailQueue.messages).toHaveLength(1);
-    expect(emailQueue.messages[0].type).toBe('PURCHASE_CONFIRMED');
-    expect(emailQueue.messages[0].userId).toBe('user-1');
+    expect(emailQueue.published).toHaveLength(1);
+    expect(emailQueue.published[0]).toMatchObject({
+      name: 'João Silva',
+      email: 'joao@example.com',
+      subject: 'Compra confirmada — Básico',
+    });
+    expect(emailQueue.published[0].content).toContain('Básico');
+    expect(emailQueue.published[0].content).toContain('10');
+    expect(emailQueue.published[0].content).toContain(purchase.id);
   });
 
   it('lança PurchaseNotFound para externalId inexistente', async () => {

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { buildPurchaseConfirmationMessage } from '@veridit/contracts';
+import { EmailQueuePublisher } from '@veridit/messaging';
 import { PurchaseRepository } from '../domain/ports/purchase.repository.js';
 import { CreditPackageRepository } from '../domain/ports/credit-package.repository.js';
 import { CreditBalanceRepository } from '../domain/ports/credit-balance.repository.js';
-import { EmailQueuePublisher } from '../domain/ports/email-queue.publisher.js';
 import { PurchaseNotFound } from '../domain/errors.js';
 
 @Injectable()
@@ -31,14 +32,14 @@ export class ConfirmPaymentService {
     await this.purchases.save(purchase);
     await this.balances.save(balance);
 
-    await this.emailQueue.publish({
-      id: `email-${purchase.id}`,
-      type: 'PURCHASE_CONFIRMED',
-      userId: purchase.userId,
-      purchaseId: purchase.id,
-      packageName: pkg.name,
-      creditAmount: pkg.creditAmount,
-      createdAt: new Date().toISOString(),
-    });
+    await this.emailQueue.publish(
+      buildPurchaseConfirmationMessage({
+        name: purchase.billingData.fullName,
+        email: purchase.billingData.email,
+        packageName: pkg.name,
+        creditAmount: pkg.creditAmount,
+        purchaseId: purchase.id,
+      }),
+    );
   }
 }
