@@ -12,6 +12,8 @@ export type GeneratedPasswordResetToken = {
 };
 
 export type PasswordResetMessage = {
+  /** Nome do titular, usado na saudação do e-mail. */
+  name: string;
   to: string;
   token: string;
   expiresAt: Date;

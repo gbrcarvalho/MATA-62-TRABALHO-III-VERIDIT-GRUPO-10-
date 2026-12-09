@@ -37,7 +37,7 @@ export class RequestPasswordResetService {
     await this.tokenRepository.save({ userId: account.id, tokenHash, expiresAt });
 
     try {
-      await this.notifier.send({ to: account.email, token, expiresAt });
+      await this.notifier.send({ name: account.name, to: account.email, token, expiresAt });
     } catch {
       // A falha de envio não pode revelar a existência do e-mail nem quebrar a resposta.
       this.logger.warn('Failed to send the password reset message');

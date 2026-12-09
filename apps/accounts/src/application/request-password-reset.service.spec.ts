@@ -53,7 +53,11 @@ describe('RequestPasswordResetService', () => {
 
     expect(tokenRepository.tokens).toHaveLength(1);
     expect(tokenRepository.tokens[0]).toMatchObject({ userId });
-    expect(notifier.lastMessage).toMatchObject({ to: email, token: 'reset-token-1' });
+    expect(notifier.lastMessage).toMatchObject({
+      name: 'Maria Silva',
+      to: email,
+      token: 'reset-token-1',
+    });
   });
 
   it('stores only the token hash', async () => {

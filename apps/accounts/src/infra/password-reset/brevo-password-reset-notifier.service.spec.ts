@@ -25,6 +25,7 @@ describe('BrevoPasswordResetNotifier', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await notifier.send({
+      name: 'Maria Silva',
       to: 'user@email.com',
       token: 'reset-token',
       expiresAt: new Date(),
@@ -55,7 +56,12 @@ describe('BrevoPasswordResetNotifier', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
 
     await expect(
-      notifier.send({ to: 'user@email.com', token: 'reset-token', expiresAt: new Date() }),
+      notifier.send({
+        name: 'Maria Silva',
+        to: 'user@email.com',
+        token: 'reset-token',
+        expiresAt: new Date(),
+      }),
     ).rejects.toThrow('Brevo email request failed with status 500');
   });
 
@@ -63,7 +69,12 @@ describe('BrevoPasswordResetNotifier', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
 
     await expect(
-      notifier.send({ to: 'user@email.com', token: 'reset-token', expiresAt: new Date() }),
+      notifier.send({
+        name: 'Maria Silva',
+        to: 'user@email.com',
+        token: 'reset-token',
+        expiresAt: new Date(),
+      }),
     ).rejects.toThrow('network down');
   });
 });
