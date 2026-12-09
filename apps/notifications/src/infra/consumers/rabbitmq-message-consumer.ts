@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { connect, type Channel, type ChannelModel, type ConsumeMessage } from 'amqplib';
 import { parseMessage } from '@veridit/contracts';
+import { declareEmailQueueTopology } from '@veridit/messaging';
 import { MessageConsumer, MessageHandler } from '../../domain/ports/message-consumer.js';
 import { NOTIFICATIONS_CONFIG } from '../config/notifications.config.js';
 import type { NotificationsConfig } from '../config/notifications.config.js';
@@ -16,33 +17,23 @@ export class RabbitMQConsumer extends MessageConsumer {
   }
 
   async start(handler: MessageHandler): Promise<void> {
-    if (!this.config.rabbitmqUrl) {
+    const queue = this.config.queue;
+
+    if (!queue.rabbitmqUrl) {
       throw new Error('RABBITMQ_URL é obrigatória para o consumidor RabbitMQ');
     }
 
     this.handler = handler;
-    this.connection = await connect(this.config.rabbitmqUrl);
+    this.connection = await connect(queue.rabbitmqUrl);
     this.channel = await this.connection.createChannel();
 
-    await this.channel.assertExchange(this.config.rabbitmqExchange, 'topic', {
-      durable: true,
-    });
-    await this.channel.assertQueue(this.config.rabbitmqEmailQueue, {
-      durable: true,
-    });
-    await this.channel.bindQueue(
-      this.config.rabbitmqEmailQueue,
-      this.config.rabbitmqExchange,
-      this.config.rabbitmqRoutingKey,
-    );
-    await this.channel.prefetch(1);
-    await this.channel.consume(this.config.rabbitmqEmailQueue, (message) => {
+    await declareEmailQueueTopology(this.channel, queue);
+    await this.channel.prefetch(queue.prefetch);
+    await this.channel.consume(queue.queue, (message) => {
       void this.handleDelivery(message);
     });
 
-    this.logger.log(
-      `Consumindo "${this.config.rabbitmqEmailQueue}" de "${this.config.rabbitmqExchange}"`,
-    );
+    this.logger.log(`Consumindo "${queue.queue}" de "${queue.exchange}"`);
   }
 
   async stop(): Promise<void> {
@@ -75,6 +66,7 @@ export class RabbitMQConsumer extends MessageConsumer {
       this.channel?.ack(message);
     } catch (error) {
       this.logger.error(`Falha ao processar mensagem: ${errorMessage(error)}`);
+      // Sem requeue: a fila principal tem DLX, então a mensagem vai para a DLQ.
       this.channel?.nack(message, false, false);
     }
   }

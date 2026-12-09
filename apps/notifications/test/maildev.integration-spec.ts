@@ -1,4 +1,5 @@
 import { MailDev, type Servers } from 'maildev';
+import { loadEmailQueueConfig } from '@veridit/messaging';
 import { NodemailerEmailSender } from '../src/infra/mail/nodemailer-email-sender.js';
 import type { NotificationsConfig } from '../src/infra/config/notifications.config.js';
 import { HtmlEmailRenderer } from '../src/infra/renderers/html-email-renderer.js';
@@ -13,10 +14,7 @@ const FROM_NAME = 'Veridit';
 const TO_EMAIL = 'joao@example.com';
 
 const config: NotificationsConfig = {
-  queueProvider: 'memory',
-  rabbitmqExchange: 'veridit.notifications',
-  rabbitmqEmailQueue: 'notifications.email',
-  rabbitmqRoutingKey: 'email.requested',
+  queue: loadEmailQueueConfig({ QUEUE_PROVIDER: 'memory' }),
   mail: {
     host: SMTP_HOST,
     port: SMTP_PORT,

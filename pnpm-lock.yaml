@@ -451,6 +451,9 @@ importers:
       '@veridit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@veridit/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
       amqplib:
         specifier: ^2.4.3
         version: 2.4.3

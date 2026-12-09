@@ -8,11 +8,15 @@ describe('loadNotificationsConfig', () => {
   it('usa os valores padrão', () => {
     const config = loadNotificationsConfig(env());
 
-    expect(config.queueProvider).toBe('memory');
-    expect(config.rabbitmqUrl).toBeUndefined();
-    expect(config.rabbitmqExchange).toBe('veridit.notifications');
-    expect(config.rabbitmqEmailQueue).toBe('notifications.email');
-    expect(config.rabbitmqRoutingKey).toBe('email.requested');
+    expect(config.queue.provider).toBe('memory');
+    expect(config.queue.rabbitmqUrl).toBeUndefined();
+    expect(config.queue.exchange).toBe('veridit.notifications');
+    expect(config.queue.queue).toBe('notifications.email');
+    expect(config.queue.routingKey).toBe('email.requested');
+    expect(config.queue.prefetch).toBe(1);
+    expect(config.queue.deadLetterExchange).toBe('veridit.notifications.dlx');
+    expect(config.queue.deadLetterQueue).toBe('notifications.email.dlq');
+    expect(config.queue.deadLetterRoutingKey).toBe('email.requested.dead');
     expect(config.mail).toEqual({
       host: 'localhost',
       port: 1025,
@@ -32,6 +36,7 @@ describe('loadNotificationsConfig', () => {
         RABBITMQ_EMAIL_EXCHANGE: 'exchange',
         RABBITMQ_EMAIL_QUEUE: 'queue',
         RABBITMQ_EMAIL_ROUTING_KEY: 'routing',
+        RABBITMQ_PREFETCH: '3',
         SMTP_HOST: 'smtp.example.com',
         SMTP_PORT: '587',
         SMTP_SECURE: 'true',
@@ -42,21 +47,22 @@ describe('loadNotificationsConfig', () => {
       }),
     );
 
-    expect(config).toMatchObject({
-      queueProvider: 'rabbitmq',
+    expect(config.queue).toMatchObject({
+      provider: 'rabbitmq',
       rabbitmqUrl: 'amqp://localhost:5672',
-      rabbitmqExchange: 'exchange',
-      rabbitmqEmailQueue: 'queue',
-      rabbitmqRoutingKey: 'routing',
-      mail: {
-        host: 'smtp.example.com',
-        port: 587,
-        secure: true,
-        user: 'user',
-        pass: 'pass',
-        fromEmail: 'no-reply@example.com',
-        fromName: 'Example',
-      },
+      exchange: 'exchange',
+      queue: 'queue',
+      routingKey: 'routing',
+      prefetch: 3,
+    });
+    expect(config.mail).toMatchObject({
+      host: 'smtp.example.com',
+      port: 587,
+      secure: true,
+      user: 'user',
+      pass: 'pass',
+      fromEmail: 'no-reply@example.com',
+      fromName: 'Example',
     });
   });
 
@@ -101,7 +107,7 @@ describe('loadNotificationsConfig', () => {
       }),
     );
 
-    expect(config.queueProvider).toBe('rabbitmq');
+    expect(config.queue.provider).toBe('rabbitmq');
     expect(config.mail.user).toBe('user');
   });
 

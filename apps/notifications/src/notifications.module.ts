@@ -16,7 +16,7 @@ import { HtmlEmailRenderer } from './infra/renderers/html-email-renderer.js';
 const notificationsConfig = loadNotificationsConfig();
 
 const messageConsumerProvider =
-  notificationsConfig.queueProvider === 'rabbitmq'
+  notificationsConfig.queue.provider === 'rabbitmq'
     ? { provide: MessageConsumer, useClass: RabbitMQConsumer }
     : { provide: MessageConsumer, useClass: MockMessageConsumer };
 

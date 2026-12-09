@@ -1,4 +1,5 @@
 import { connect, type ChannelModel, type ConsumeMessage } from 'amqplib';
+import { loadEmailQueueConfig } from '@veridit/messaging';
 import { RabbitMQConsumer } from './rabbitmq-message-consumer.js';
 import type { NotificationsConfig } from '../config/notifications.config.js';
 import type { Message } from '@veridit/contracts';
@@ -16,11 +17,10 @@ const message: Message = {
 
 function buildConfig(overrides: Partial<NotificationsConfig> = {}): NotificationsConfig {
   return {
-    queueProvider: 'rabbitmq',
-    rabbitmqUrl: 'amqp://guest:guest@localhost:5672',
-    rabbitmqExchange: 'veridit.notifications',
-    rabbitmqEmailQueue: 'notifications.email',
-    rabbitmqRoutingKey: 'email.requested',
+    queue: loadEmailQueueConfig({
+      QUEUE_PROVIDER: 'rabbitmq',
+      RABBITMQ_URL: 'amqp://guest:guest@localhost:5672',
+    }),
     mail: {
       host: 'localhost',
       port: 1025,
@@ -74,7 +74,7 @@ describe('RabbitMQConsumer', () => {
     vi.clearAllMocks();
   });
 
-  it('conecta e declara exchange, fila, binding e prefetch', async () => {
+  it('conecta e declara a topologia com DLQ e prefetch', async () => {
     const channel = buildChannel();
     const connection = buildConnection(channel);
     connectMock.mockResolvedValue(connection as unknown as ChannelModel);
@@ -83,12 +83,27 @@ describe('RabbitMQConsumer', () => {
     await consumer.start(vi.fn());
 
     expect(connectMock).toHaveBeenCalledWith('amqp://guest:guest@localhost:5672');
+    expect(channel.assertExchange).toHaveBeenCalledWith('veridit.notifications.dlx', 'topic', {
+      durable: true,
+    });
     expect(channel.assertExchange).toHaveBeenCalledWith('veridit.notifications', 'topic', {
+      durable: true,
+    });
+    expect(channel.assertQueue).toHaveBeenCalledWith('notifications.email.dlq', {
       durable: true,
     });
     expect(channel.assertQueue).toHaveBeenCalledWith('notifications.email', {
       durable: true,
+      arguments: {
+        'x-dead-letter-exchange': 'veridit.notifications.dlx',
+        'x-dead-letter-routing-key': 'email.requested.dead',
+      },
     });
+    expect(channel.bindQueue).toHaveBeenCalledWith(
+      'notifications.email.dlq',
+      'veridit.notifications.dlx',
+      'email.requested.dead',
+    );
     expect(channel.bindQueue).toHaveBeenCalledWith(
       'notifications.email',
       'veridit.notifications',
@@ -96,6 +111,25 @@ describe('RabbitMQConsumer', () => {
     );
     expect(channel.prefetch).toHaveBeenCalledWith(1);
     expect(channel.consume).toHaveBeenCalledWith('notifications.email', expect.any(Function));
+  });
+
+  it('usa o prefetch configurado', async () => {
+    const channel = buildChannel();
+    const connection = buildConnection(channel);
+    connectMock.mockResolvedValue(connection as unknown as ChannelModel);
+
+    const consumer = new RabbitMQConsumer(
+      buildConfig({
+        queue: loadEmailQueueConfig({
+          QUEUE_PROVIDER: 'rabbitmq',
+          RABBITMQ_URL: 'amqp://guest:guest@localhost:5672',
+          RABBITMQ_PREFETCH: '5',
+        }),
+      }),
+    );
+    await consumer.start(vi.fn());
+
+    expect(channel.prefetch).toHaveBeenCalledWith(5);
   });
 
   it('faz ack e chama o handler com a mensagem válida', async () => {
@@ -168,7 +202,17 @@ describe('RabbitMQConsumer', () => {
   });
 
   it('falha no start sem RABBITMQ_URL', async () => {
-    const consumer = new RabbitMQConsumer(buildConfig({ rabbitmqUrl: undefined }));
+    const consumer = new RabbitMQConsumer(
+      buildConfig({
+        queue: {
+          ...loadEmailQueueConfig({
+            QUEUE_PROVIDER: 'rabbitmq',
+            RABBITMQ_URL: 'amqp://guest:guest@localhost:5672',
+          }),
+          rabbitmqUrl: undefined,
+        },
+      }),
+    );
 
     await expect(consumer.start(vi.fn())).rejects.toThrow('RABBITMQ_URL é obrigatória');
   });
