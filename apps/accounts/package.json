@@ -26,6 +26,8 @@
     "@nestjs/core": "^12.0.1",
     "@nestjs/jwt": "^12.0.4",
     "@nestjs/platform-express": "^12.0.1",
+    "@veridit/contracts": "workspace:*",
+    "@veridit/messaging": "workspace:*",
     "bcryptjs": "^3.0.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
