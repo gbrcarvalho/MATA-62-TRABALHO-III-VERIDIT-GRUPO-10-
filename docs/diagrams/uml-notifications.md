@@ -97,12 +97,21 @@ classDiagram
 
     class NotificationsConfig {
         <<type>>
-        +queueProvider: QueueProvider
-        +rabbitmqUrl?: string
-        +rabbitmqExchange: string
-        +rabbitmqEmailQueue: string
-        +rabbitmqRoutingKey: string
+        +queue: EmailQueueConfig
         +mail: MailConfig
+    }
+
+    class EmailQueueConfig {
+        <<type>>
+        +provider: QueueProvider
+        +rabbitmqUrl?: string
+        +exchange: string
+        +queue: string
+        +routingKey: string
+        +prefetch: number
+        +deadLetterExchange: string
+        +deadLetterQueue: string
+        +deadLetterRoutingKey: string
     }
 
     class MailConfig {
@@ -129,6 +138,11 @@ classDiagram
     class parseMessage {
         <<function>>
         +parseMessage(raw) Message
+    }
+
+    class declareEmailQueueTopology {
+        <<function>>
+        +declareEmailQueueTopology(channel, config) void
     }
 
     AppModule --> NotificationsModule
@@ -159,19 +173,22 @@ classDiagram
     NodemailerEmailSender --|> EmailSender : implementa
 
     RabbitMQConsumer ..> parseMessage : valida payload
+    RabbitMQConsumer ..> declareEmailQueueTopology : declara exchange, fila, DLX e DLQ
     RabbitMQConsumer ..> InvalidMessageError : lança
     parseMessage ..> Message : devolve
 
+    NotificationsConfig --> EmailQueueConfig
     NotificationsConfig --> MailConfig
-    NotificationsConfig --> QueueProvider
+    EmailQueueConfig --> QueueProvider
 ```
 
 ## Observações
 
 1. O `MessageConsumerLifecycle` implementa `OnApplicationBootstrap` e `OnApplicationShutdown`. Ele inicia o consumidor no boot (`consumer.start(handler)`) e o encerra no shutdown (`consumer.stop()`), sem acoplar o ciclo de vida do Nest a uma implementação concreta.
-2. O `NotificationsModule` escolhe o consumidor por `QUEUE_PROVIDER`: `MockMessageConsumer` para `memory` e `RabbitMQConsumer` para `rabbitmq`. As portas são injetadas pelo próprio tipo abstrato.
+2. O `NotificationsModule` escolhe o consumidor por `queue.provider`: `MockMessageConsumer` para `memory` e `RabbitMQConsumer` para `rabbitmq`. As portas são injetadas pelo próprio tipo abstrato.
 3. O `SendEmailService` renderiza antes de enviar. Se o `EmailSender` falhar, o erro sobe para o consumidor, que decide `ack`/`nack`.
-4. O `RabbitMQConsumer` valida o JSON com `parseMessage`, faz `ack` no sucesso e `nack(msg, false, false)` no erro, sem requeue infinito.
+4. O `RabbitMQConsumer` declara a topologia com `declareEmailQueueTopology`, valida o JSON com `parseMessage`, faz `ack` no sucesso e `nack(msg, false, false)` no erro. Como a fila principal tem DLX, a mensagem rejeitada vai para `notifications.email.dlq`.
 5. O `MockMessageConsumer` expõe `deliver` apenas para desenvolvimento e testes; ele não é parte do contrato `MessageConsumer`.
 6. `content` é HTML confiável: o `HtmlEmailRenderer` insere o conteúdo sem escape e escapa apenas `name`, `email` e `subject` no layout.
-7. Ainda não há produtores publicando na fila, DLQ, retry, idempotência nem reconexão automática. Ver `apps/notifications/PENDING.md`.
+7. Os tipos `Message`, `parseMessage` e `InvalidMessageError` vêm de `@veridit/contracts`; a configuração da fila, a topologia e os publishers vêm de `@veridit/messaging`. O Serviço de Notificações consome esses pacotes via `workspace:*`.
+8. Ainda não há produtores publicando na fila, retry com backoff, idempotência nem reconexão automática. A DLQ existe, mas não há reprocessamento automático. Ver `apps/notifications/PENDING.md`.

@@ -26,6 +26,15 @@ Seguimos o estilo arquitetural (Service-Based Architecture) definida pelo [grupo
 | API Gateway             | `apps/api-gateway`   | REQ-04                                      | —                                                       |
 | Serviço de Notificações | `apps/notifications` | Suporte a REQ-02/07/10/11 (consumo de fila) | [uml-notifications](docs/diagrams/uml-notifications.md) |
 
+### Fila de e-mail (ADR-0012)
+
+| Pacote               | Conteúdo                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `packages/contracts` | Contrato `Message`, validação (`parseMessage`) e builders de e-mail com escape de HTML       |
+| `packages/messaging` | Porta `EmailQueuePublisher`, publishers in-memory/RabbitMQ, configuração e topologia com DLQ |
+
+O consumo fica em `apps/notifications`. A topologia (exchange `veridit.notifications`, fila `notifications.email`, DLX/DLQ) é declarada pelo código, sem criação manual. Configuração local/cloud, demonstração com MailDev e smoke test estão em [`infrastructure/rabbitmq/README.md`](infrastructure/rabbitmq/README.md).
+
 ---
 
 ## Quickstart
@@ -58,29 +67,29 @@ Você também pode criar sua própria conta, mas lembre-se de que ela será perd
 
 Status das implementações em relação às decisões arquiteturais (detalhes em `/docs/adrs`):
 
-| ADR      | Título                                          | Status                                               |
-| -------- | ----------------------------------------------- | ---------------------------------------------------- |
-| ADR-0001 | SEGURANÇA                                       | Dívida técnica                                       |
-| ADR-0003 | DISPONIBILIDADE                                 | Seguido                                              |
-| ADR-0005 | ESTILO ARQUITETURAL BASEADO EM SERVIÇOS         | Seguido                                              |
-| ADR-0006 | DB COMPARTILHADO COM ESQUEMA POR DOMÍNIO        | Dívida Técnica                                       |
-| ADR-0007 | AUTENTICAÇÃO CENTRALIZADA NO GATEWAY COM TOKENS | Seguido (revogação e reset em memória)               |
-| ADR-0012 | NOTIFICAÇÕES POR FILA DE TAREFAS                | Parcial (consumo implementado; produtores pendentes) |
+| ADR      | Título                                          | Status                                                   |
+| -------- | ----------------------------------------------- | -------------------------------------------------------- |
+| ADR-0001 | SEGURANÇA                                       | Dívida técnica                                           |
+| ADR-0003 | DISPONIBILIDADE                                 | Seguido                                                  |
+| ADR-0005 | ESTILO ARQUITETURAL BASEADO EM SERVIÇOS         | Seguido                                                  |
+| ADR-0006 | DB COMPARTILHADO COM ESQUEMA POR DOMÍNIO        | Dívida Técnica                                           |
+| ADR-0007 | AUTENTICAÇÃO CENTRALIZADA NO GATEWAY COM TOKENS | Seguido (revogação e reset em memória)                   |
+| ADR-0012 | NOTIFICAÇÕES POR FILA DE TAREFAS                | Parcial (consumo, publisher e DLQ; produtores pendentes) |
 
 ---
 
 ## Componentes candidatos e implementação
 
-| Componente              | Responsabilidade                                               | Implementação nesta entrega                                  |
-| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
-| Serviço de Contas       | Cadastro, autenticação e recuperação de senha                  | `apps/accounts`                                              |
-| Serviço de Registros    | Consulta dos registros realizados pelo usuário                 | `apps/records`                                               |
-| Serviço de Notificações | Envio de e-mails de confirmação                                | `apps/notifications` (consumo e envio; produtores pendentes) |
-| Serviço de Captura      | Captura de tela executada no servidor                          | `apps/capture` (não implementado)                            |
-| Serviço de Créditos     | Compra, reserva e débito de créditos                           | `apps/credits` (não implementado)                            |
-| API Gateway (UI)        | Ponto de entrada, validação de tokens e encerramento de sessão | `apps/api-gateway`                                           |
-| Frontend                | Interface do cliente                                           | `apps/web`                                                   |
-| Fila de E-mail          | Desacoplar o envio de e-mails                                  | Consumo implementado; produtores e RabbitMQ pendentes        |
+| Componente              | Responsabilidade                                               | Implementação nesta entrega                                                                     |
+| ----------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Serviço de Contas       | Cadastro, autenticação e recuperação de senha                  | `apps/accounts`                                                                                 |
+| Serviço de Registros    | Consulta dos registros realizados pelo usuário                 | `apps/records`                                                                                  |
+| Serviço de Notificações | Envio de e-mails de confirmação                                | `apps/notifications` (consumo e envio; produtores pendentes)                                    |
+| Serviço de Captura      | Captura de tela executada no servidor                          | `apps/capture` (não implementado)                                                               |
+| Serviço de Créditos     | Compra, reserva e débito de créditos                           | `apps/credits` (não implementado)                                                               |
+| API Gateway (UI)        | Ponto de entrada, validação de tokens e encerramento de sessão | `apps/api-gateway`                                                                              |
+| Frontend                | Interface do cliente                                           | `apps/web`                                                                                      |
+| Fila de E-mail          | Desacoplar o envio de e-mails                                  | Contrato, publisher e DLQ em `packages/`; consumo em `apps/notifications`; produtores pendentes |
 
 **Tecnologias:** Node.js LTS 26, TypeScript, NestJS, Next.js, React + Vite
 

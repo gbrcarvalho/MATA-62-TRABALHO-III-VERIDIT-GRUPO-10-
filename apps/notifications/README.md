@@ -4,7 +4,7 @@ Serviço do ecossistema Veridit responsável por consumir a fila de e-mail e ent
 
 O envio é assíncrono para que uma falha de e-mail não atrase nem interrompa captura, compra de créditos ou recuperação de senha (ADR-0012). O serviço é implantado de forma independente (ADR-0005) e não acessa o banco de outro domínio (ADR-0006).
 
-> **Escopo atual:** somente o consumo e o envio. Os serviços produtores (`accounts`, `credits`, `capture`) ainda não publicam nesta fila e o RabbitMQ não é provisionado nesta fase. Ver [PENDING.md](PENDING.md).
+> **Escopo atual:** consumo e envio, com contrato e publisher compartilhados e DLQ. Os serviços produtores (`accounts`, `credits`, `capture`) ainda não publicam nesta fila e não há broker provisionado no repositório. Ver [PENDING.md](PENDING.md).
 
 ---
 
@@ -15,8 +15,7 @@ O serviço segue **Ports & Adapters (Arquitetura Hexagonal)**:
 ```
 src/
 ├── domain/
-│   ├── message.ts                    # Tipos Message e EmailMessage
-│   ├── message-validation.ts         # Validação do payload da fila
+│   ├── message.ts                    # EmailMessage (saída do renderer)
 │   └── ports/
 │       ├── message-consumer.ts       # Porta de consumo (start/stop/onMessage)
 │       ├── email-renderer.ts         # Porta de renderização
@@ -40,12 +39,14 @@ src/
 ### Fluxo
 
 ```text
-Produtor (futuro) -> fila -> MessageConsumer.start(handler)
+Produtor (smoke/etapa futura) -> fila -> MessageConsumer.start(handler)
   -> SendEmailService.execute(Message)
   -> EmailRenderer.render(Message) -> EmailMessage
   -> EmailSender.send(EmailMessage)
   -> Nodemailer -> SMTP (MailDev em testes / Brevo em produção)
 ```
+
+`Message` e `parseMessage` vêm de `@veridit/contracts`; a configuração da fila, a topologia e os publishers vêm de `@veridit/messaging`.
 
 `MessageConsumerLifecycle` implementa `OnApplicationBootstrap` e `OnApplicationShutdown`. Ele inicia o consumidor no boot e o encerra no shutdown, sem acoplar o ciclo de vida do Nest a uma implementação concreta.
 
@@ -73,7 +74,8 @@ type EmailMessage = {
 
 - `content` é **HTML confiável** composto pelo produtor interno. O renderer aplica o layout do Veridit e insere o conteúdo **sem escapá-lo**.
 - `name`, `email` e `subject` são escapados pelo renderer no layout.
-- A mensagem chega como JSON (`Buffer` do `amqplib` ou string) e é validada por `parseMessage`. Payload inválido gera `nack` sem requeue.
+- A mensagem chega como JSON (`Buffer` do `amqplib` ou string) e é validada por `parseMessage` (`@veridit/contracts`). Payload inválido gera `nack` sem requeue e cai na DLQ.
+- Os builders (`buildPurchaseConfirmationMessage`, `buildPasswordResetMessage`) também ficam em `@veridit/contracts` e escapam os dados de usuário que entram no HTML.
 
 ---
 
@@ -94,6 +96,12 @@ O serviço sobe na porta `3004` por padrão e expõe apenas:
 
 Com `QUEUE_PROVIDER=memory` (padrão), o `MockMessageConsumer` é registrado. Ele **não** recebe mensagens de fora do processo: serve para desenvolvimento local e para que os testes entreguem mensagens via `deliver`.
 
+Para demonstração com SMTP local, suba o MailDev (UI em `http://127.0.0.1:1080`):
+
+```bash
+pnpm --filter notifications mail:dev
+```
+
 ---
 
 ## Configuração
@@ -108,6 +116,7 @@ Ver [`env.example`](env.example). As principais variáveis:
 | `RABBITMQ_EMAIL_EXCHANGE`    | `veridit.notifications`  | Exchange `topic` durável         |
 | `RABBITMQ_EMAIL_QUEUE`       | `notifications.email`    | Fila durável                     |
 | `RABBITMQ_EMAIL_ROUTING_KEY` | `email.requested`        | Binding                          |
+| `RABBITMQ_PREFETCH`          | `1`                      | Inteiro positivo                 |
 | `SMTP_HOST`                  | `localhost`              | MailDev local                    |
 | `SMTP_PORT`                  | `1025`                   | Brevo: `587`                     |
 | `SMTP_SECURE`                | `false`                  | `true` para TLS direto           |
@@ -124,17 +133,19 @@ Guardas no boot:
 
 ### RabbitMQ
 
-O consumidor declara a exchange `topic` durável, a fila durável e o binding, configura `prefetch(1)` e consome uma mensagem por vez. Em sucesso faz `ack`; em erro faz `nack(msg, false, false)` (sem requeue infinito). **Não há reconexão automática, DLQ nem retry nesta fase.**
+O consumidor declara a topologia via `declareEmailQueueTopology` (`@veridit/messaging`): exchange `topic` durável, fila com `x-dead-letter-exchange`/`x-dead-letter-routing-key`, DLX, DLQ e bindings. O `prefetch` vem de `RABBITMQ_PREFETCH` (padrão `1`). Em sucesso faz `ack`; em erro faz `nack(msg, false, false)`, e a mensagem cai em `notifications.email.dlq`.
+
+Configuração de broker local/cloud, demonstração e smoke test estão em [`infrastructure/rabbitmq/README.md`](../../infrastructure/rabbitmq/README.md). **Não há reconexão automática, retry com backoff nem reprocessamento automático da DLQ nesta fase.**
 
 ---
 
 ## Testes
 
-| Script                                         | O que cobre                                                             |
-| ---------------------------------------------- | ----------------------------------------------------------------------- |
-| `pnpm --filter notifications test`             | Unitários (renderer, service, consumers, config, validação)             |
-| `pnpm --filter notifications test:e2e`         | `GET /health` e pipeline com `CapturingEmailSender`, sem infraestrutura |
-| `pnpm --filter notifications test:integration` | Envio real por SMTP para um MailDev em processo                         |
+| Script                                         | O que cobre                                                                             |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm --filter notifications test`             | Unitários (renderer, service, consumers, config, validação)                             |
+| `pnpm --filter notifications test:e2e`         | `GET /health` e pipeline com `CapturingEmailSender`, sem infraestrutura                 |
+| `pnpm --filter notifications test:integration` | MailDev em processo e, com `RABBITMQ_URL`, publish → consume → ack/DLQ em RabbitMQ real |
 
 Os testes de integração sobem o `maildev` (devDependency) dentro do próprio Vitest, sem Docker e sem porta web. O envio passa pelo `NodemailerEmailSender` real e o teste lê os e-mails de `storage.getAll()`. Se a porta `1025` estiver ocupada, defina `MAILDEV_SMTP_PORT`.
 
@@ -145,6 +156,8 @@ pnpm --filter notifications test:integration
 ```
 
 > `test` roda apenas `**/*.spec.ts`; `test:e2e` apenas `**/*.e2e-spec.ts`; `test:integration` apenas `**/*.integration-spec.ts`. O teste de integração não roda nos dois primeiros de propósito, pois abre uma porta real.
+>
+> O suite de RabbitMQ (`test/rabbitmq.integration-spec.ts`) é opt-in: só roda quando `RABBITMQ_URL` está definida, usa nomes únicos por execução e apaga a topologia no final.
 
 ---
 
