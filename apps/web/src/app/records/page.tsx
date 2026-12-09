@@ -9,17 +9,17 @@ import type { Record } from '@/types/record';
 
 export default function RecordsPage() {
   const { user, loading: authLoading, credits, deductCredit } = useAuth();
-  
+
   // Estados de Dados
 
   const [records, setRecords] = useState<Record[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  
+
   // Estados do Modal
   const [selectedRecord, setSelectedRecord] = useState<Record | null>(null);
-  
+
   // Estados do Simulador
   const [isSimulating, setIsSimulating] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
@@ -34,7 +34,7 @@ export default function RecordsPage() {
     if (!user) return;
     setLoading(true);
     setError('');
-    
+
     try {
       const res = await fetchRecords(user.id, {
         page: currentPage,
@@ -42,11 +42,11 @@ export default function RecordsPage() {
         search: searchTerm,
         status: statusFilter
       });
-      
+
       setRecords(res.data);
       setTotalItems(res.total);
       const data = await fetchRecords(user.id);
-      setRecords(data);
+      setRecords(data.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao buscar registros.');
     } finally {
@@ -67,20 +67,20 @@ export default function RecordsPage() {
 
     setIsSimulating(true);
     setToastMessage('Processando nova captura...');
-    
+
     try {
       const success = deductCredit();
       if (!success) throw new Error("Sem saldo");
 
       await simulateCapture();
-      setCurrentPage(1); 
-      await loadRecords(); 
-      
+      setCurrentPage(1);
+      await loadRecords();
+
       await simulateCapture(); // Simula o serviço externo criando o dado
       await loadRecords();     // Recarrega a lista com o novo dado
 
       setToastMessage('Captura processada! -1 crédito consumido.');
-    } catch (e) {
+    } catch {
       setToastMessage('Erro ao processar captura.');
     } finally {
       setIsSimulating(false);
@@ -98,9 +98,9 @@ export default function RecordsPage() {
       <Header />
 
       <main className="max-w-4xl mx-auto p-8 space-y-8">
-        
+
         {/* Cabeçalho da Página */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4"></div> {/* div não havia sido fechada, fechei aqui, verificar */}
 
         {/* Título da Página e Ações */}
         <div className="flex justify-between items-center">
@@ -108,7 +108,7 @@ export default function RecordsPage() {
             <h1 className="text-3xl font-bold text-slate-800">Meus Registros</h1>
             <p className="text-slate-500 mt-1">Gerencie e pesquise as capturas de tela.</p>
           </div>
-          <button 
+          <button
             onClick={handleSimulateCapture}
             disabled={isSimulating || loading}
             className="bg-emerald-600 text-white px-4 py-2 rounded-md font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50 flex items-center gap-2 whitespace-nowrap"
@@ -121,8 +121,8 @@ export default function RecordsPage() {
         <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row gap-4">
           <div className="flex-1 relative">
             <span className="absolute left-3 top-2.5 text-slate-400">🔍</span>
-            <input 
-              type="text" 
+            <input
+              type="text"
               placeholder="Buscar por título ou cliente..."
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
@@ -163,8 +163,8 @@ export default function RecordsPage() {
                 </div>
               ) : (
                 records.map(record => (
-                  <div 
-                    key={record.id} 
+                  <div
+                    key={record.id}
                     onClick={() => setSelectedRecord(record)}
                     className="p-6 hover:bg-slate-50 transition-colors cursor-pointer"
                   >
@@ -197,14 +197,14 @@ export default function RecordsPage() {
                   Mostrando <strong>{((currentPage - 1) * itemsPerPage) + 1}</strong> a <strong>{Math.min(currentPage * itemsPerPage, totalItems)}</strong> de <strong>{totalItems}</strong> registros
                 </span>
                 <div className="flex gap-2">
-                  <button 
+                  <button
                     onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
                     className="px-4 py-2 border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Anterior
                   </button>
-                  <button 
+                  <button
                     onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                     disabled={currentPage === totalPages}
                     className="px-4 py-2 border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
