@@ -17,7 +17,7 @@ async function bootstrap() {
     })
   );
   configureApp(app);
-  await app.listen(process.env.PORT ?? 3005);
+  await app.listen(PORT);
 
   Logger.log(`gateway service running on ${PORT}`);
 }
