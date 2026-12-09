@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Account, UserType } from '../domain/account.js';
 import { PASSWORD_RESET_TOKEN_TTL_MS } from '../domain/password-reset.js';
@@ -119,5 +120,21 @@ describe('RequestPasswordResetService', () => {
 
     await expect(service.execute({ email })).resolves.toBeUndefined();
     expect(tokenRepository.tokens).toHaveLength(1);
+  });
+
+  it('logs the notifier failure without leaking the e-mail or token', async () => {
+    notifier.shouldFail = true;
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    try {
+      await service.execute({ email });
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      const logged = String(warn.mock.calls[0][0]);
+      expect(logged).not.toContain(email);
+      expect(logged).not.toContain('reset-token');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
