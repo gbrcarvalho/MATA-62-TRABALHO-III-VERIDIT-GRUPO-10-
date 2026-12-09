@@ -6,6 +6,7 @@ import {
   InMemoryEmailQueuePublisher,
   RabbitMqEmailQueuePublisher,
   loadEmailQueueConfig,
+  type EmailQueueConfig,
   type EmailQueueLogger,
 } from '@veridit/messaging';
 import { CreateAccountService } from '../application/create-account.service.js';
@@ -40,7 +41,7 @@ const jwtConfig = loadJwtConfig();
 const mailConfig = loadMailConfig();
 const queueConfig = mailConfig.provider === 'queue' ? loadEmailQueueConfig() : undefined;
 
-const passwordResetNotifierProvider = {
+const passwordResetNotifierProvider: Provider = {
   provide: PasswordResetNotifier,
   useClass:
     mailConfig.provider === 'brevo'
@@ -50,18 +51,7 @@ const passwordResetNotifierProvider = {
         : ConsolePasswordResetNotifier,
 };
 
-const emailQueueProviders: Provider[] = queueConfig
-  ? [
-      {
-        provide: EmailQueuePublisher,
-        useFactory: () =>
-          queueConfig.provider === 'rabbitmq'
-            ? new RabbitMqEmailQueuePublisher(queueConfig, { logger: createEmailQueueLogger() })
-            : new InMemoryEmailQueuePublisher(createEmailQueueLogger()),
-      },
-      EmailQueueLifecycle,
-    ]
-  : [];
+const emailQueueProviders = queueConfig ? buildEmailQueueProviders(queueConfig) : [];
 
 @Module({
   imports: [
@@ -88,11 +78,35 @@ const emailQueueProviders: Provider[] = queueConfig
     { provide: MAIL_CONFIG, useValue: mailConfig },
     { provide: PasswordResetTokenRepository, useClass: InMemoryPasswordResetTokenRepository },
     { provide: PasswordResetTokenGenerator, useClass: CryptoPasswordResetTokenGenerator },
-    {
-      provide: PasswordResetNotifier,
-      useClass:
-        mailConfig.provider === 'brevo' ? BrevoPasswordResetNotifier : ConsolePasswordResetNotifier,
-    },
+    passwordResetNotifierProvider,
+    ...emailQueueProviders,
   ],
 })
 export class AccountsModule {}
+
+function buildEmailQueueProviders(config: EmailQueueConfig): Provider[] {
+  return [
+    {
+      provide: EmailQueuePublisher,
+      useFactory: () => createEmailQueuePublisher(config),
+    },
+    EmailQueueLifecycle,
+  ];
+}
+
+function createEmailQueuePublisher(config: EmailQueueConfig): EmailQueuePublisher {
+  const logger = createEmailQueueLogger();
+
+  return config.provider === 'rabbitmq'
+    ? new RabbitMqEmailQueuePublisher(config, { logger })
+    : new InMemoryEmailQueuePublisher(logger);
+}
+
+function createEmailQueueLogger(): EmailQueueLogger {
+  const logger = new Logger('EmailQueue');
+
+  return {
+    warn: (message) => logger.warn(message),
+    error: (message) => logger.error(message),
+  };
+}

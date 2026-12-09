@@ -8,6 +8,7 @@ async function bootstrap() {
   const PORT = Number.isInteger(configuredPort) && configuredPort > 0 ? configuredPort : 3001;
 
   const app = await NestFactory.create(AccountsModule);
+  app.enableShutdownHooks();
   configureApp(app);
   await app.listen(PORT);
 

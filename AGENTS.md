@@ -19,7 +19,7 @@ Este repositório é o **Trabalho III**: implementação de 30% do sistema, cobr
 | REQ-12    | Listar registros realizados                  | `apps/records`     |
 | REQ-13    | Visualizar detalhes dos registros            | `apps/records`     |
 
-O restante (captura, integridade, banco real, os produtores da fila de notificações e a integração dos créditos e do reset com gateway/frontend) está previsto na arquitetura, mas ainda não implementado.
+O restante (captura, integridade, banco real, o produtor da fila de notificações da Captura e a integração dos créditos e do reset com gateway/frontend) está previsto na arquitetura, mas ainda não implementado.
 
 ## 2. Documentação que manda nas decisões
 
@@ -46,7 +46,7 @@ Estilo: **arquitetura baseada em serviços** (ADR-0005).
 - **Créditos**: reservados ao iniciar o registro e debitados somente na conclusão; falha libera a reserva (ADR-0011).
 - **Pagamentos** via Mercado Pago ou Pix próprio, com confirmação por webhook (ADR-0008).
 - **Serviço de Créditos**: implementa catálogo de pacotes, compras, confirmação de pagamento, saldo e reservas; a infraestrutura atual usa repositórios, gateway de pagamento e fila em memória. Integração com gateway/web e infraestrutura real ainda pendentes.
-- **Notificações** por fila de tarefas, consumida pelo Serviço de Notificações (ADR-0012). O consumidor entrega por SMTP; os produtores ainda não publicam na fila.
+- **Notificações** por fila de tarefas, consumida pelo Serviço de Notificações (ADR-0012). O consumidor entrega por SMTP; Contas (reset, com `MAIL_PROVIDER=queue`) e Créditos (confirmação de compra) publicam na fila via `@veridit/messaging`.
 - **Usuários**: `COMMON` e `LAWYER` na primeira versão; `COMPANY` previsto para depois (D1).
 - **Tipos de conta**: registro declarativo em `apps/accounts/src/domain/account-type.ts` (`UserType`: `COMMON = 0`, `LAWYER = 1`). A entrada usa o nome (`"COMMON"`/`"LAWYER"`) e a resposta usa o código numérico; campos específicos ficam em `Account.attributes`, com `oab` como getter de compatibilidade. Para incluir um tipo, atualize o enum, `ACCOUNT_TYPE_DEFINITIONS` e o DTO/controller; entidade, repositório e serviços de aplicação não mudam.
 - **Pacotes de créditos**: catálogo configurável, sem nova implantação para novos pacotes (D2).
@@ -197,12 +197,12 @@ Variáveis de ambiente (ver `env.example`):
 - `JWT_SECRET` (obrigatório no `.env` da raiz; o mesmo valor deve ser usado pelo Serviço de Contas e pelo gateway)
 - `JWT_EXPIRATION` (segundos; lida pelo Serviço de Contas; inteiro positivo, padrão 1200)
 - `HTTP_TIMEOUT_MS` (timeout das chamadas do gateway aos serviços internos; padrão 5000 ms)
-- `MAIL_PROVIDER` (`console` fora de produção; `brevo` em produção; `console` é proibido com `NODE_ENV=production`)
+- `MAIL_PROVIDER` (`console` fora de produção; `brevo` envia direto; `queue` publica na fila; `console` é proibido com `NODE_ENV=production`)
 - `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` (obrigatórias quando `MAIL_PROVIDER=brevo`)
 - `PASSWORD_RESET_URL` (link enviado no e-mail; padrão `http://localhost:3000/reset-password`)
 - `RESERVATION_TTL_MINUTES` (minutos até a expiração de uma reserva de crédito; padrão 30; `.env` local de `apps/credits`)
 - `NOTIFICATIONS_SERVICE_PORT` (porta do health do Serviço de Notificações; padrão 3004)
-- `QUEUE_PROVIDER` (lida pelo Serviço de Notificações: `memory` ou `rabbitmq`; padrão `memory`)
+- `QUEUE_PROVIDER` (`memory` ou `rabbitmq`; lida por Créditos, Contas com `MAIL_PROVIDER=queue` e Notificações; padrão `memory`)
 - `RABBITMQ_URL` (obrigatória quando `QUEUE_PROVIDER=rabbitmq`)
 - `RABBITMQ_EMAIL_EXCHANGE` / `RABBITMQ_EMAIL_QUEUE` / `RABBITMQ_EMAIL_ROUTING_KEY` (exchange/pilha/binding; padrões `veridit.notifications`, `notifications.email`, `email.requested`)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` (SMTP do Serviço de Notificações; `SMTP_USER`/`SMTP_PASS` obrigatórias em produção)
@@ -264,7 +264,7 @@ pnpm --filter web add <pacote>
 - **Captura** deve rodar no servidor (ADR-0010), gerar hash/carimbo/assinatura via biblioteca de integridade (ADR-0009) e armazenar de forma imutável.
 - **Créditos** não podem ser debitados em caso de falha: reserve no início, debite na conclusão e libere a reserva em falha (ADR-0011). O Serviço de Créditos implementa `POST /credits/reservations`, `commit`, `release` e a expiração automática; `X-User-Id` é obrigatório, mas o serviço não valida JWT.
 - **Pagamentos** só liberam saldo após webhook do provedor (ADR-0008). Nunca armazene dados de cartão. A confirmação é idempotente por `providerReference`; o gateway de pagamento atual é in-memory e não valida assinatura de webhook.
-- **Notificações** não podem bloquear captura ou pagamento; use fila (ADR-0012). O Créditos publica `email.requested` via porta `EmailQueuePublisher`; a implementação registrada hoje é in-memory. O Serviço de Notificações consome a fila, renderiza o HTML e envia por SMTP; ele não acessa dados de outros domínios porque a mensagem carrega tudo o que precisa.
+- **Notificações** não podem bloquear captura ou pagamento; use fila (ADR-0012). Créditos e Contas publicam `email.requested` via porta `EmailQueuePublisher`; o adaptador é escolhido por `QUEUE_PROVIDER` (`memory` ou `rabbitmq`). O Serviço de Notificações consome a fila, renderiza o HTML e envia por SMTP; ele não acessa dados de outros domínios porque a mensagem carrega tudo o que precisa.
 - Novos tipos de usuário e novos pacotes devem ser dados/configuração, não mudanças estruturais (D1/D2).
 
 ## 9. Dívidas técnicas e armadilhas conhecidas
@@ -279,7 +279,7 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - `AccountResponseDto` expõe o campo `createAt` (grafia com typo) porque o frontend atual depende desse nome. Não renomeie para `createdAt` sem atualizar o `apps/web`; a correção fica para a etapa de integração web.
 - A recuperação de senha está implementada apenas no Contas: não há proxy no gateway nem páginas `/forgot-password`/`/reset-password` no web, e o link de reset aponta para uma página inexistente.
 - Tokens de reset ficam em memória (`InMemoryPasswordResetTokenRepository`): são perdidos no restart e não são compartilhados entre instâncias. Não há rate limiting em `forgot`/`reset` e JWTs emitidos antes da troca continuam válidos até expirarem.
-- O `ConsolePasswordResetNotifier` só pode ser usado fora de produção; em produção o boot falha se `MAIL_PROVIDER=console`, e `MAIL_PROVIDER=brevo` exige `BREVO_API_KEY`/`MAIL_FROM_*`. O envio ideal pertence ao Serviço de Notificações (ADR-0012); a porta permite trocar depois.
+- O `ConsolePasswordResetNotifier` só pode ser usado fora de produção; em produção o boot falha se `MAIL_PROVIDER=console`, e `MAIL_PROVIDER=brevo` exige `BREVO_API_KEY`/`MAIL_FROM_*`. Com `MAIL_PROVIDER=queue`, o `QueuePasswordResetNotifier` publica a mensagem e o Serviço de Notificações entrega por SMTP (ADR-0012); `QUEUE_PROVIDER=memory` em produção falha no boot da fila.
 - O repositório de registros carrega o seed em memória; a paginação é feita antes do filtro por usuário/status e o `total` retornado é o tamanho da página filtrada. Ao mexer em REQ-12, alinhe com o diagrama (filtro antes de paginar, ordenação por `startedAt` decrescente e total correto).
 - A listagem do Serviço de Registros serializa `_items` em vez de `items` (o getter de `PaginatedResult` não entra no JSON), enquanto o frontend espera `data.items`. O gateway repassa o corpo como está; alinhar esse contrato em `apps/records`/`apps/web` numa etapa futura.
 - O gateway valida o JWT localmente e revoga tokens em memória. A lista de revogados é perdida no restart e não é compartilhada entre instâncias; isso é dívida técnica aceita por enquanto.
@@ -288,15 +288,15 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - O Serviço de Contas já foi limpo: não mantém `POST /auth/logout`, `POST /auth/verify`, `AuthGuard` nem repositório de revogação. Ele está organizado em `domain/`, `application/` e `infra/`, com portas abstratas e `class-validator`.
 - O `start:prod` do Serviço de Contas usa a ordem correta (`node --env-file=../../.env --env-file=.env dist/main`); o do gateway também (`node --env-file=../../.env dist/main`). `JWT_SECRET` vem do `.env` da raiz; o `.env` de `apps/accounts` só contém sobrescritas locais.
 - O Serviço de Créditos usa **repositórios, gateway de pagamento e fila em memória**: compras, saldo e reservas são perdidos no restart. Não há Prisma/PostgreSQL, RabbitMQ nem Mercado Pago reais; `DB_PROVIDER`, `QUEUE_PROVIDER`, `PAYMENT_PROVIDER` e `MERCADOPAGO_*` ainda não são lidos.
-- O `RabbitMqEmailQueuePublisher` existe em `apps/credits/src/infra/queue`, mas o módulo registra `InMemoryEmailQueuePublisher`; trocar para RabbitMQ exige configurar a exchange `veridit.notifications` e o binding de `email.requested`.
+- O `RabbitMqEmailQueuePublisher` fica em `@veridit/messaging` e é selecionado por `QUEUE_PROVIDER=rabbitmq` em Créditos e Contas; com `memory`, as mensagens não são entregues.
 - O gateway ainda não faz proxy das rotas de `credits`; o Serviço de Créditos confia no `X-User-Id` e não valida JWT. O frontend também não consome esses endpoints (páginas de créditos são estáticas).
 - O webhook de pagamento do Créditos não valida assinatura; a confirmação é idempotente por `providerReference`, mas o gateway in-memory é quem gera `externalId` para testes. O `ConfirmPaymentService` credita o saldo e publica a mensagem de e-mail.
 - O scheduler de expiração de reservas roda a cada 5 minutos (`@nestjs/schedule`) e usa `RESERVATION_TTL_MINUTES` do `.env` local de `apps/credits` (padrão 30). `CREDITS_SERVICE_PORT` fica no `.env` da raiz porque outros serviços também a leem.
 - O Serviço de Créditos segue o padrão ESM do monorepo: imports relativos com `.js`, build via `pnpm --filter credits build` (`nest build`), e `start:prod` com `--env-file-if-exists=.env` para tolerar a ausência do `.env` local.
-- O Serviço de Notificações está **implementado apenas no consumo**: nenhum produtor (`accounts`, `credits`, `capture`) publica na fila nesta fase. O `MockMessageConsumer` só entrega mensagens dentro do processo (método `deliver`, usado em testes); o `RabbitMQConsumer` depende de broker real.
+- O Serviço de Notificações está **implementado no consumo**: Contas (com `MAIL_PROVIDER=queue`) e Créditos publicam na fila; a Captura ainda não. O `MockMessageConsumer` só entrega mensagens dentro do processo (método `deliver`, usado em testes); o `RabbitMQConsumer` depende de broker real.
 - O `RabbitMQConsumer` declara exchange `topic` durável, fila durável e binding, com `prefetch(1)`, `ack` no sucesso e `nack(msg, false, false)` no erro. Não há DLQ, retry com backoff, idempotência por `messageId` nem reconexão automática.
-- O campo `content` da mensagem é **HTML confiável** e é inserido no layout sem escape. Os produtores devem escapar dados de usuário; o contrato compartilhado em `packages/contracts` ainda não existe.
-- O `EmailRequestMessage` do Créditos ainda não segue o contrato `Message` (`{ name, email, subject, content }`): ele publica `{ type, userId, purchaseId, ... }`, e o publisher RabbitMQ usa nomes inconsistentes (`veridit.notifications.js`/`email.requested.js`). Alinhar na próxima iteração.
+- O campo `content` da mensagem é **HTML confiável** e é inserido no layout sem escape. Os produtores devem escapar dados de usuário; os builders e o `parseMessage` ficam em `packages/contracts`.
+- Créditos e Contas publicam o contrato `Message` (`{ name, email, subject, content }`) usando os builders de `@veridit/contracts`.
 - O teste de integração do Serviço de Notificações usa o `maildev` em processo (`servers.storage.getAll()`), sem Docker nem porta web. A porta SMTP é `1025` por padrão e configurável por `MAILDEV_SMTP_PORT`; o teste só roda em `pnpm --filter notifications test:integration`.
 - O envio real no Brevo ainda não foi validado: o adapter é Nodemailer/SMTP genérico e o `.env` de produção precisa de `SMTP_USER`/`SMTP_PASS`.
 - Não há migrations, banco PostgreSQL, broker RabbitMQ em execução, biblioteca de integridade nem armazenamento de artefatos. As pastas existem vazias para a evolução prevista.

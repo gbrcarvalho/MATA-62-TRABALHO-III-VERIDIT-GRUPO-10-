@@ -167,15 +167,15 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 - Token de reset aleatório de 32 bytes, armazenado apenas como hash SHA-256, com TTL de 1 hora e uso único.
 - Invalidação do token anterior ao solicitar um novo link.
 - Resposta genérica para e-mail inexistente e tolerância a falha do notifier.
-- Notificadores de console e Brevo selecionados por `MAIL_PROVIDER`, com bloqueio de `console` em produção.
+- Notificadores de console, Brevo e fila (`queue`) selecionados por `MAIL_PROVIDER`, com bloqueio de `console` em produção. O caminho de fila usa `buildPasswordResetMessage` e `EmailQueuePublisher`; `MAIL_PROVIDER=queue` exige `QUEUE_PROVIDER=rabbitmq` em produção.
 - Filtro global mapeando erros de domínio para `400`, `401`, `409` e `422`.
 - CORS configurável por `FRONTEND_URL` e carregamento do `.env` da raiz com sobrescrita local.
-- Testes unitários dos casos de uso e da infraestrutura de reset, além de e2e de cadastro, login e recuperação de senha.
+- Testes unitários dos casos de uso e da infraestrutura de reset, além de e2e de cadastro, login, recuperação de senha e publicação na fila em memória (incluindo falha de publicação neutra).
 
 ## Ordem sugerida
 
 1. Persistência real de contas e dos tokens de reset, com consumo atômico.
 2. Rate limiting e revogação de JWTs após troca de senha.
 3. Proxy no gateway, páginas no web e verificação externa de e-mail/CPF.
-4. Envio por fila/notificações e observabilidade.
+4. Retry/backoff e idempotência do envio por fila, além de observabilidade.
 5. Health check, CORS múltiplo, OpenAPI e lacunas de teste.

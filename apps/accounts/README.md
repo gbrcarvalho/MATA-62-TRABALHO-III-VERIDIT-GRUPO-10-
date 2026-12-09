@@ -80,7 +80,7 @@ Content-Type: application/json
 
 A resposta é `200` com `{ "message": "Password updated successfully." }`. Token inválido/expirado responde `400` e senha fraca responde `422` com os motivos, sem consumir o token. O token é de uso único, guardado apenas como hash SHA-256 e expira em 1 hora; uma nova solicitação invalida o token anterior.
 
-Com `MAIL_PROVIDER=console`, o link aparece no log da aplicação. Com `MAIL_PROVIDER=brevo`, o serviço envia o e-mail pela API do Brevo.
+Com `MAIL_PROVIDER=console`, o link aparece no log da aplicação. Com `MAIL_PROVIDER=brevo`, o serviço envia o e-mail pela API do Brevo. Com `MAIL_PROVIDER=queue`, o serviço publica a mensagem na fila consumida pelo Serviço de Notificações (ADR-0012), que monta o HTML e entrega por SMTP. Nos três casos a falha de envio não altera a resposta `202` genérica.
 
 ## Tipos de conta
 
@@ -98,9 +98,11 @@ Variáveis lidas pelo serviço:
 - `JWT_EXPIRATION` (segundos; inteiro positivo, padrão `1200`)
 - `FRONTEND_URL` (CORS; padrão `http://localhost:3000`)
 - `NODE_ENV` (quando `production`, `MAIL_PROVIDER=console` falha no boot)
-- `MAIL_PROVIDER` (`console` é o padrão fora de produção; use `brevo` em produção)
+- `MAIL_PROVIDER` (`console` é o padrão fora de produção; use `brevo` ou `queue` em produção)
 - `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` (obrigatórias quando `MAIL_PROVIDER=brevo`)
 - `PASSWORD_RESET_URL` (link do e-mail; padrão `http://localhost:3000/reset-password`)
+- `QUEUE_PROVIDER` (`memory` ou `rabbitmq`; lida apenas quando `MAIL_PROVIDER=queue`; `memory` é proibido em produção)
+- `RABBITMQ_URL`, `RABBITMQ_EMAIL_EXCHANGE`, `RABBITMQ_EMAIL_QUEUE`, `RABBITMQ_EMAIL_ROUTING_KEY`, `RABBITMQ_PREFETCH` (transporte da fila quando `MAIL_PROVIDER=queue`)
 
 Os scripts de execução (`start`, `start:dev`, `start:debug` e `start:prod`) carregam `../../.env` e, opcionalmente, `apps/accounts/.env` para sobrescritas locais. Não duplique `JWT_SECRET` no `.env` do app.
 

@@ -48,6 +48,25 @@ describe('loadMailConfig', () => {
     });
   });
 
+  it('loads the queue provider without Brevo credentials', () => {
+    const config = loadMailConfig({
+      MAIL_PROVIDER: 'QUEUE',
+      PASSWORD_RESET_URL: 'https://app.veridit.test/reset',
+    });
+
+    expect(config).toEqual({
+      provider: 'queue',
+      passwordResetUrl: 'https://app.veridit.test/reset',
+    });
+  });
+
+  it('accepts the queue provider in production', () => {
+    const config = loadMailConfig({ NODE_ENV: 'production', MAIL_PROVIDER: 'queue' });
+
+    expect(config.provider).toBe('queue');
+    expect(config.brevoApiKey).toBeUndefined();
+  });
+
   it('rejects the console provider in production', () => {
     expect(() => loadMailConfig({ NODE_ENV: 'production', MAIL_PROVIDER: 'console' })).toThrow(
       'MAIL_PROVIDER=console não é permitido em produção',
