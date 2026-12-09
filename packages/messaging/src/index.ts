@@ -2,3 +2,4 @@
 export * from './config/email-queue.config.js';
 export * from './domain/email-queue-publisher.js';
 export * from './infra/in-memory-email-queue-publisher.js';
+export * from './infra/rabbitmq/email-queue-topology.js';
