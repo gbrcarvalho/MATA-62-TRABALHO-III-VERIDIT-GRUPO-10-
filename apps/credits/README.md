@@ -114,12 +114,14 @@ A confirmação de pagamento publica a mensagem depois de persistir a compra e o
 ConfirmPaymentService
   -> buildPurchaseConfirmationMessage(...)   (@veridit/contracts)
   -> EmailQueuePublisher.publish(Message)    (@veridit/messaging)
-       -> memory   (dev/testes; não entrega)
-       -> rabbitmq (exchange veridit.notifications, com DLQ)
+       -> memory     (dev/testes; não entrega)
+       -> rabbitmq   (exchange veridit.notifications, com DLQ)
+       -> filesystem (spool local; demo sem broker)
 ```
 
-- A escolha do adaptador é feita por `QUEUE_PROVIDER` (`memory` ou `rabbitmq`).
+- A escolha do adaptador é feita por `QUEUE_PROVIDER` (`memory`, `rabbitmq` ou `filesystem`).
 - O publisher RabbitMQ declara a topologia (exchange, fila, DLX/DLQ e bindings) antes da primeira publicação; o passo a passo de demo e troubleshooting está em [`infrastructure/rabbitmq/README.md`](../../infrastructure/rabbitmq/README.md).
+- O publisher `filesystem` grava JSON em `QUEUE_DIRECTORY` (spool compartilhado com Contas e Notificações) e exige um único consumer por diretório; é apenas para demo local e é bloqueado em produção.
 - Se a publicação falhar, `ConfirmPaymentService` registra `warn` e o webhook continua respondendo `200`: o pagamento já foi confirmado e não é desfeito.
 - `memory` não entrega mensagens e é proibido com `NODE_ENV=production`.
 - Retry/backoff e idempotência de entrega ficam para a Etapa E. A entrega atual é best-effort.
@@ -130,21 +132,23 @@ ConfirmPaymentService
 
 Os scripts de execução (`start`, `start:dev`, `start:debug` e `start:prod`) carregam primeiro o `.env` da raiz (`../../.env`) e depois o `.env` local de `apps/credits`, de modo que o arquivo local pode sobrescrever valores. `CREDITS_SERVICE_PORT` fica na raiz porque outros serviços também precisam conhecê-la; `RESERVATION_TTL_MINUTES` é exclusiva do Serviço de Créditos. Use o `env.example` da raiz e o `apps/credits/env.example` como referência para criar os arquivos locais.
 
-| Variável                     | Padrão                  | Descrição                                                                                                   |
-| ---------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `CREDITS_SERVICE_PORT`       | `3003`                  | Porta em que a aplicação HTTP escuta (definida no `.env` da raiz)                                           |
-| `RESERVATION_TTL_MINUTES`    | `30`                    | Tempo de vida em minutos para expiração de reservas de crédito (definida no `.env` local de `apps/credits`) |
-| `DB_PROVIDER`                | `inmemory`              | Provedor de persistência (`inmemory` ou `postgres`); previsto para etapa futura                             |
-| `DATABASE_URL`               | —                       | URL de conexão com o PostgreSQL (schema `creditos`); previsto para etapa futura                             |
-| `QUEUE_PROVIDER`             | `memory`                | Provedor de mensageria (`memory` ou `rabbitmq`); `memory` não entrega e é proibido em produção              |
-| `RABBITMQ_URL`               | —                       | URL do RabbitMQ (obrigatória quando `QUEUE_PROVIDER=rabbitmq`)                                              |
-| `RABBITMQ_EMAIL_EXCHANGE`    | `veridit.notifications` | Exchange `topic` durável                                                                                    |
-| `RABBITMQ_EMAIL_QUEUE`       | `notifications.email`   | Fila durável com DLX                                                                                        |
-| `RABBITMQ_EMAIL_ROUTING_KEY` | `email.requested`       | Binding principal                                                                                           |
-| `RABBITMQ_PREFETCH`          | `1`                     | Mensagens processadas por vez pelo consumer                                                                 |
-| `PAYMENT_PROVIDER`           | `inmemory`              | Provedor de pagamento (`inmemory` ou `mercadopago`); previsto para etapa futura                             |
-| `MERCADOPAGO_ACCESS_TOKEN`   | —                       | Token de acesso para a API do Mercado Pago; previsto para etapa futura                                      |
-| `MERCADOPAGO_WEBHOOK_SECRET` | —                       | Segredo para validação da assinatura do Webhook (`x-signature`); previsto para etapa futura                 |
+| Variável                     | Padrão                      | Descrição                                                                                                   |
+| ---------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `CREDITS_SERVICE_PORT`       | `3003`                      | Porta em que a aplicação HTTP escuta (definida no `.env` da raiz)                                           |
+| `RESERVATION_TTL_MINUTES`    | `30`                        | Tempo de vida em minutos para expiração de reservas de crédito (definida no `.env` local de `apps/credits`) |
+| `DB_PROVIDER`                | `inmemory`                  | Provedor de persistência (`inmemory` ou `postgres`); previsto para etapa futura                             |
+| `DATABASE_URL`               | —                           | URL de conexão com o PostgreSQL (schema `creditos`); previsto para etapa futura                             |
+| `QUEUE_PROVIDER`             | `memory`                    | Provedor de mensageria (`memory`, `rabbitmq` ou `filesystem`); `memory`/`filesystem` não são de produção    |
+| `RABBITMQ_URL`               | —                           | URL do RabbitMQ (obrigatória quando `QUEUE_PROVIDER=rabbitmq`)                                              |
+| `RABBITMQ_EMAIL_EXCHANGE`    | `veridit.notifications`     | Exchange `topic` durável                                                                                    |
+| `RABBITMQ_EMAIL_QUEUE`       | `notifications.email`       | Fila durável com DLX                                                                                        |
+| `RABBITMQ_EMAIL_ROUTING_KEY` | `email.requested`           | Binding principal                                                                                           |
+| `RABBITMQ_PREFETCH`          | `1`                         | Mensagens processadas por vez pelo consumer                                                                 |
+| `QUEUE_DIRECTORY`            | `<tmp>/veridit-email-queue` | Spool do `filesystem`; use um caminho absoluto e o mesmo em Contas/Créditos/Notificações                    |
+| `QUEUE_POLL_INTERVAL_MS`     | `1000`                      | Intervalo de polling do consumer `filesystem`, em ms (inteiro positivo)                                     |
+| `PAYMENT_PROVIDER`           | `inmemory`                  | Provedor de pagamento (`inmemory` ou `mercadopago`); previsto para etapa futura                             |
+| `MERCADOPAGO_ACCESS_TOKEN`   | —                           | Token de acesso para a API do Mercado Pago; previsto para etapa futura                                      |
+| `MERCADOPAGO_WEBHOOK_SECRET` | —                           | Segredo para validação da assinatura do Webhook (`x-signature`); previsto para etapa futura                 |
 
 > As variáveis de banco e pagamento ainda não são lidas pelo código atual; o serviço usa implementações em memória para essas duas áreas. As variáveis de fila são lidas no boot.
 

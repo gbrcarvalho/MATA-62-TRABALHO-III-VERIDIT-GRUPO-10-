@@ -31,12 +31,12 @@ Seguimos o estilo arquitetural (Service-Based Architecture) definida pelo [grupo
 
 ### Fila de e-mail (ADR-0012)
 
-| Pacote               | Conteúdo                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| `packages/contracts` | Contrato `Message`, validação (`parseMessage`) e builders de e-mail com escape de HTML       |
-| `packages/messaging` | Porta `EmailQueuePublisher`, publishers in-memory/RabbitMQ, configuração e topologia com DLQ |
+| Pacote               | Conteúdo                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `packages/contracts` | Contrato `Message`, validação (`parseMessage`) e builders de e-mail com escape de HTML                  |
+| `packages/messaging` | Porta `EmailQueuePublisher`, publishers in-memory/RabbitMQ/filesystem, configuração e topologia com DLQ |
 
-O consumo fica em `apps/notifications`. Créditos (confirmação de compra) e Contas (reset de senha com `MAIL_PROVIDER=queue`) já publicam nessa fila; a Captura ainda não publica. A topologia (exchange `veridit.notifications`, fila `notifications.email`, DLX/DLQ) é declarada pelo código, sem criação manual. Configuração local/cloud, demonstração com MailDev e smoke test estão em [`infrastructure/rabbitmq/README.md`](infrastructure/rabbitmq/README.md).
+O consumo fica em `apps/notifications`. Créditos (confirmação de compra) e Contas (reset de senha com `MAIL_PROVIDER=queue`) já publicam nessa fila; a Captura ainda não publica. A topologia (exchange `veridit.notifications`, fila `notifications.email`, DLX/DLQ) é declarada pelo código, sem criação manual. Configuração local/cloud, demonstração com MailDev e smoke test estão em [`infrastructure/rabbitmq/README.md`](infrastructure/rabbitmq/README.md). Para demo local sem broker, `QUEUE_PROVIDER=filesystem` grava em um spool (`QUEUE_DIRECTORY`) consumido pelo Notifications; os limites estão no [`README` do serviço](apps/notifications/README.md#filesystem-spool-local).
 
 ---
 

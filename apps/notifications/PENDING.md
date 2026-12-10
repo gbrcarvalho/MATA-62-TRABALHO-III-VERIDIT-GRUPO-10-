@@ -38,3 +38,12 @@ Esta fase entrega **consumo e envio** de e-mails, com Créditos e Contas já pub
 
 - O contrato `Message`, a validação (`parseMessage`/`InvalidMessageError`) e os builders de e-mail vivem em `@veridit/contracts`. Configuração de fila, topologia e publishers ficam em `@veridit/messaging`; o Serviço de Notificações consome ambos via `workspace:*`.
 - `EmailMessage` (saída do renderer, com `html`) continua local em `apps/notifications`.
+
+## 7. Provider `filesystem` (spool local)
+
+- Existe para demonstração sem broker: Contas/Créditos gravam JSON em `new/` e o Notifications move os arquivos entre `new/`, `processing/`, `done/` e `failed/`.
+- **Um consumer por `QUEUE_DIRECTORY`**: o boot devolve `processing/` para `new/` e, com dois processos no mesmo diretório, um poderia roubar a mensagem em voo do outro.
+- **Mesma máquina apenas**: o spool não é compartilhado entre hosts e `QUEUE_PROVIDER=filesystem` é bloqueado com `NODE_ENV=production` (o diretório contém dados pessoais).
+- **Sem retry**: falha de envio ou payload inválido fica em `failed/`; não há reprocessamento automático.
+- **Duplicidade após crash**: cair entre o envio e o `rename` para `done/` pode reenviar o e-mail. Idempotência fica para a Etapa E.
+- **Sem retenção**: `done/` e `failed/` crescem até limpeza manual; não há interface para inspecionar o spool.

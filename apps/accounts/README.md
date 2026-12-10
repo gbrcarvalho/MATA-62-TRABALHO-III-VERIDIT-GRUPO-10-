@@ -111,7 +111,9 @@ Variáveis lidas pelo serviço:
 - `MAIL_PROVIDER` (`console` é o padrão fora de produção; use `brevo` ou `queue` em produção)
 - `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` (obrigatórias quando `MAIL_PROVIDER=brevo`)
 - `PASSWORD_RESET_URL` (link do e-mail; padrão `http://localhost:3000/reset-password`)
-- `QUEUE_PROVIDER` (`memory` ou `rabbitmq`; lida apenas quando `MAIL_PROVIDER=queue`; `memory` é proibido em produção)
+- `QUEUE_PROVIDER` (`memory`, `rabbitmq` ou `filesystem`; lida apenas quando `MAIL_PROVIDER=queue`; `memory` e `filesystem` são proibidos em produção)
+- `QUEUE_DIRECTORY` (spool do provider `filesystem`; use um caminho absoluto e o mesmo nos três serviços)
+- `QUEUE_POLL_INTERVAL_MS` (intervalo de polling do consumer `filesystem`, em ms; inteiro positivo, padrão `1000`)
 - `RABBITMQ_URL`, `RABBITMQ_EMAIL_EXCHANGE`, `RABBITMQ_EMAIL_QUEUE`, `RABBITMQ_EMAIL_ROUTING_KEY`, `RABBITMQ_PREFETCH` (transporte da fila quando `MAIL_PROVIDER=queue`)
 
 Os scripts de execução (`start`, `start:dev`, `start:debug` e `start:prod`) carregam `../../.env` e, opcionalmente, `apps/accounts/.env` para sobrescritas locais. Não duplique `JWT_SECRET` no `.env` do app.
