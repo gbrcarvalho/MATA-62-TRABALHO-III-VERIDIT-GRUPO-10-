@@ -1,0 +1,8 @@
+# Banco local de capturas (gerado em runtime)
+database/*.json
+database/*.lock
+!database/.gitkeep
+
+# Artefatos capturados (WORM local)
+storage/*
+!storage/.gitkeep
