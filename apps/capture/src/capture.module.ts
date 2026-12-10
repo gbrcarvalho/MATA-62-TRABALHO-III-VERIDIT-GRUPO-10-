@@ -27,7 +27,9 @@ import {
 import { CaptureController } from './infra/controllers/capture.controller.js';
 import { CaptureExpiryScheduler } from './infra/schedulers/capture-expiry.scheduler.js';
 import { FakeCaptureEngine } from './infra/engine/fake-capture.engine.js';
-import { InMemoryCreditsGateway } from './infra/gateways/in-memory-credits.gateway.js';
+import { HttpCreditsGateway } from './infra/gateways/http-credits.gateway.js';
+import { ReconcileCreditsService } from './application/reconcile-credits.service.js';
+import { CreditReconciliationScheduler } from './infra/schedulers/credit-reconciliation.scheduler.js';
 import { RandomUuidIdGenerator } from './infra/ids/random-uuid-id-generator.js';
 import { InMemoryRecordStore } from './infra/records/in-memory-record-store.js';
 import { JsonCaptureRepository } from './infra/repositories/json-capture.repository.js';
@@ -54,7 +56,12 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
       useFactory: (config: CaptureConfig) => new LocalImmutableArtifactStorage(config.storageDir),
       inject: [CAPTURE_CONFIG],
     },
-    { provide: CreditsGateway, useClass: InMemoryCreditsGateway },
+    {
+      provide: CreditsGateway,
+      useFactory: (config: CaptureConfig) =>
+        new HttpCreditsGateway(config.creditsServiceUrl, config.httpTimeoutMs),
+      inject: [CAPTURE_CONFIG],
+    },
     { provide: RecordStore, useClass: InMemoryRecordStore },
     {
       provide: ManifestSigner,
@@ -69,6 +76,8 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
     GetCaptureService,
     ExpireStaleCapturesService,
     CaptureExpiryScheduler,
+    ReconcileCreditsService,
+    CreditReconciliationScheduler,
   ],
 })
 export class CaptureModule {}

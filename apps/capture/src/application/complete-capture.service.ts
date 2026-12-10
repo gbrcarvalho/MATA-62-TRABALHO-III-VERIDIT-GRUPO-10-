@@ -10,8 +10,6 @@ import type { Capture } from '../domain/capture.entity.js';
 import { CaptureStatus, CaptureType, CreditState } from '../domain/enums.js';
 import {
   CaptureEngineError,
-  CreditReservationAlreadySettled,
-  CreditReservationNotFound,
   IntegritySealError,
   InvalidCaptureTransition,
   RecordsUnavailable,
@@ -22,6 +20,7 @@ import { CaptureRepository } from '../domain/ports/capture.repository.js';
 import { ArtifactStorage } from '../domain/ports/artifact-storage.js';
 import { CreditsGateway } from '../domain/ports/credits.gateway.js';
 import { RECORD_STATUS, RecordStore } from '../domain/ports/record-store.js';
+import { commitReservation } from './credit-settlement.js';
 import { errorMessage } from './error-message.js';
 import { findOwnedCapture } from './find-owned-capture.js';
 import { InterruptCaptureService } from './interrupt-capture.service.js';
@@ -134,20 +133,8 @@ export class CompleteCaptureService {
       capture.creditState === CreditState.RESERVED ||
       capture.creditState === CreditState.COMMIT_PENDING;
 
-    if (!pending || !capture.reservationId) return;
+    if (!pending) return;
 
-    try {
-      await this.credits.commit(capture.userId, capture.reservationId);
-      capture.markCreditCommitted();
-    } catch (error) {
-      if (
-        error instanceof CreditReservationNotFound ||
-        error instanceof CreditReservationAlreadySettled
-      ) {
-        capture.markCreditUnsettled(errorMessage(error));
-      } else {
-        capture.markCommitPending(errorMessage(error));
-      }
-    }
+    await commitReservation(this.credits, capture);
   }
 }

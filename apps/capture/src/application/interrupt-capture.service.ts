@@ -1,15 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Capture } from '../domain/capture.entity.js';
 import { CaptureStatus, CaptureType, CreditState } from '../domain/enums.js';
-import {
-  CreditReservationAlreadySettled,
-  CreditReservationNotFound,
-  InvalidCaptureTransition,
-} from '../domain/errors.js';
+import { InvalidCaptureTransition } from '../domain/errors.js';
 import { CaptureEngine } from '../domain/ports/capture-engine.js';
 import { CaptureRepository } from '../domain/ports/capture.repository.js';
 import { CreditsGateway } from '../domain/ports/credits.gateway.js';
 import { RECORD_STATUS, RecordStore } from '../domain/ports/record-store.js';
+import { releaseReservation } from './credit-settlement.js';
 import { errorMessage } from './error-message.js';
 import { findOwnedCapture } from './find-owned-capture.js';
 import { syncRecord } from './record-sync.js';
@@ -60,20 +57,8 @@ export class InterruptCaptureService {
   }
 
   private async settleRelease(capture: Capture): Promise<void> {
-    if (capture.creditState !== CreditState.RESERVED || !capture.reservationId) return;
+    if (capture.creditState !== CreditState.RESERVED) return;
 
-    try {
-      await this.credits.release(capture.userId, capture.reservationId);
-      capture.markCreditReleased();
-    } catch (error) {
-      if (
-        error instanceof CreditReservationNotFound ||
-        error instanceof CreditReservationAlreadySettled
-      ) {
-        capture.markCreditUnsettled(errorMessage(error));
-      } else {
-        capture.markReleasePending(errorMessage(error));
-      }
-    }
+    await releaseReservation(this.credits, capture);
   }
 }
