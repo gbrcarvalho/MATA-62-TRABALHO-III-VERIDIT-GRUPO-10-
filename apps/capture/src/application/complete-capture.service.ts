@@ -20,6 +20,8 @@ import { CaptureRepository } from '../domain/ports/capture.repository.js';
 import { ArtifactStorage } from '../domain/ports/artifact-storage.js';
 import { CreditsGateway } from '../domain/ports/credits.gateway.js';
 import { RECORD_STATUS, RecordStore } from '../domain/ports/record-store.js';
+import { EmailQueuePublisher } from '@veridit/messaging';
+import { buildCaptureEmail } from './build-capture-email.js';
 import { commitReservation } from './credit-settlement.js';
 import { errorMessage } from './error-message.js';
 import { findOwnedCapture } from './find-owned-capture.js';
@@ -34,6 +36,7 @@ export class CompleteCaptureService {
     private readonly storage: ArtifactStorage,
     private readonly credits: CreditsGateway,
     private readonly records: RecordStore,
+    private readonly email: EmailQueuePublisher,
     private readonly signer: ManifestSigner,
     private readonly hasher: ArtifactHasher,
     private readonly timestamps: TimestampProvider,
@@ -79,9 +82,22 @@ export class CompleteCaptureService {
 
     await this.settleCommit(capture);
     capture.markCompleted(finishedAt);
+    await this.notifyCompletion(capture);
     await this.captures.save(capture);
 
     return capture;
+  }
+
+  private async notifyCompletion(capture: Capture): Promise<void> {
+    try {
+      await this.email.publish(buildCaptureEmail(capture));
+      capture.addEvent({ type: 'EMAIL_QUEUED' });
+    } catch (error) {
+      capture.addEvent({
+        type: 'ERROR',
+        message: `E-mail não enfileirado: ${errorMessage(error)}`,
+      });
+    }
   }
 
   private async stopVideoAndFinish(capture: Capture): Promise<Capture> {

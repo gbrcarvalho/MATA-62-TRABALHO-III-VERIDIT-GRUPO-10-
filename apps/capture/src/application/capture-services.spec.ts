@@ -1,5 +1,6 @@
 import { HmacManifestSigner, Sha256ArtifactHasher, verifyManifest } from '@veridit/integrity';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { InMemoryEmailQueuePublisher } from '@veridit/messaging';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CaptureStatus, CaptureType, CreditState } from '../domain/enums.js';
 import {
   CaptureEngineError,
@@ -26,6 +27,7 @@ import { FixedTimestampProvider, SequenceIdGenerator } from '../../test/support/
 const SECRET = 'test-integrity-secret-with-at-least-32-chars';
 const USER = 'user-1';
 const OTHER_USER = 'user-2';
+const silentLogger = { warn: () => {} };
 
 function input(overrides: Partial<StartCaptureInput> = {}): StartCaptureInput {
   return {
@@ -45,6 +47,7 @@ describe('serviços de captura', () => {
   let storage: InMemoryArtifactStorage;
   let credits: InMemoryCreditsGateway;
   let records: InMemoryRecordStore;
+  let email: InMemoryEmailQueuePublisher;
   let signer: HmacManifestSigner;
   let start: StartCaptureService;
   let complete: CompleteCaptureService;
@@ -61,6 +64,7 @@ describe('serviços de captura', () => {
     const hasher = new Sha256ArtifactHasher();
     const timestamps = new FixedTimestampProvider();
 
+    email = new InMemoryEmailQueuePublisher(silentLogger);
     interrupt = new InterruptCaptureService(captures, engine, credits, records);
     complete = new CompleteCaptureService(
       captures,
@@ -68,6 +72,7 @@ describe('serviços de captura', () => {
       storage,
       credits,
       records,
+      email,
       signer,
       hasher,
       timestamps,
@@ -96,6 +101,27 @@ describe('serviços de captura', () => {
       expect(capture.manifest).toBeDefined();
       expect(verifyManifest(capture.manifest!, signer)).toBe(true);
       expect(await storage.read(capture.id, 'capture.png')).toEqual(expect.any(Buffer));
+    });
+
+    it('publica o e-mail de conclusão da captura de tela', async () => {
+      const capture = await start.execute(input());
+
+      expect(email.published).toHaveLength(1);
+      expect(email.published[0]).toMatchObject({
+        email: 'user@example.com',
+        subject: 'Captura de tela concluída — Publicação',
+      });
+      expect(capture.events.some((event) => event.type === 'EMAIL_QUEUED')).toBe(true);
+    });
+
+    it('mantém a captura concluída quando o e-mail não é enfileirado', async () => {
+      vi.spyOn(email, 'publish').mockRejectedValueOnce(new Error('broker indisponível'));
+
+      const capture = await start.execute(input());
+
+      expect(capture.status).toBe(CaptureStatus.COMPLETED);
+      expect(capture.creditState).toBe(CreditState.COMMITTED);
+      expect(capture.events.some((event) => event.type === 'ERROR')).toBe(true);
     });
 
     it('grava o registro como concluído ao final da captura de tela', async () => {
@@ -196,6 +222,15 @@ describe('serviços de captura', () => {
       expect(capture.creditState).toBe(CreditState.COMMITTED);
       expect(capture.artifacts[0]).toMatchObject({ name: 'capture.mp4', mimeType: 'video/mp4' });
       expect(verifyManifest(capture.manifest!, signer)).toBe(true);
+    });
+
+    it('publica o e-mail de conclusão da gravação', async () => {
+      const started = await start.execute(input({ type: CaptureType.VIDEO }));
+
+      await complete.execute(USER, started.id);
+
+      expect(email.published).toHaveLength(1);
+      expect(email.published[0].subject).toBe('Gravação concluída — Publicação');
     });
 
     it('é idempotente quando a captura já está concluída', async () => {

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EmailQueuePublisher } from '@veridit/messaging';
 import {
   ArtifactHasher,
   HmacManifestSigner,
@@ -30,6 +31,8 @@ import { FakeCaptureEngine } from './infra/engine/fake-capture.engine.js';
 import { HttpCreditsGateway } from './infra/gateways/http-credits.gateway.js';
 import { ReconcileCreditsService } from './application/reconcile-credits.service.js';
 import { ReconciliationScheduler } from './infra/schedulers/reconciliation.scheduler.js';
+import { createEmailQueuePublisher } from './infra/queue/email-queue.provider.js';
+import { EmailQueueLifecycle } from './infra/queue/email-queue.lifecycle.js';
 import { RandomUuidIdGenerator } from './infra/ids/random-uuid-id-generator.js';
 import { JsonRecordStore } from './infra/records/json-record-store.js';
 import { ReconcileRecordsService } from './application/reconcile-records.service.js';
@@ -70,6 +73,11 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
       inject: [CAPTURE_CONFIG],
     },
     {
+      provide: EmailQueuePublisher,
+      useFactory: (config: CaptureConfig) => createEmailQueuePublisher(config.queue, console),
+      inject: [CAPTURE_CONFIG],
+    },
+    {
       provide: ManifestSigner,
       useFactory: (config: CaptureConfig) => new HmacManifestSigner(config.integritySecret),
       inject: [CAPTURE_CONFIG],
@@ -85,6 +93,7 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
     ReconcileCreditsService,
     ReconciliationScheduler,
     ReconcileRecordsService,
+    EmailQueueLifecycle,
   ],
 })
 export class CaptureModule {}

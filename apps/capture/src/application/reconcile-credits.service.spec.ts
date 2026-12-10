@@ -1,4 +1,5 @@
 import { HmacManifestSigner, Sha256ArtifactHasher } from '@veridit/integrity';
+import { InMemoryEmailQueuePublisher } from '@veridit/messaging';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CaptureStatus, CaptureType, CreditState } from '../domain/enums.js';
 import { FakeCaptureEngine } from '../infra/engine/fake-capture.engine.js';
@@ -44,6 +45,7 @@ describe('ReconcileCreditsService', () => {
       new InMemoryArtifactStorage(),
       credits,
       records,
+      new InMemoryEmailQueuePublisher({ warn: () => {} }),
       new HmacManifestSigner(SECRET),
       new Sha256ArtifactHasher(),
       new FixedTimestampProvider(),
