@@ -29,9 +29,10 @@ import { CaptureExpiryScheduler } from './infra/schedulers/capture-expiry.schedu
 import { FakeCaptureEngine } from './infra/engine/fake-capture.engine.js';
 import { HttpCreditsGateway } from './infra/gateways/http-credits.gateway.js';
 import { ReconcileCreditsService } from './application/reconcile-credits.service.js';
-import { CreditReconciliationScheduler } from './infra/schedulers/credit-reconciliation.scheduler.js';
+import { ReconciliationScheduler } from './infra/schedulers/reconciliation.scheduler.js';
 import { RandomUuidIdGenerator } from './infra/ids/random-uuid-id-generator.js';
-import { InMemoryRecordStore } from './infra/records/in-memory-record-store.js';
+import { JsonRecordStore } from './infra/records/json-record-store.js';
+import { ReconcileRecordsService } from './application/reconcile-records.service.js';
 import { JsonCaptureRepository } from './infra/repositories/json-capture.repository.js';
 import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-artifact-storage.js';
 
@@ -62,7 +63,12 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
         new HttpCreditsGateway(config.creditsServiceUrl, config.httpTimeoutMs),
       inject: [CAPTURE_CONFIG],
     },
-    { provide: RecordStore, useClass: InMemoryRecordStore },
+    {
+      provide: RecordStore,
+      useFactory: (config: CaptureConfig) =>
+        new JsonRecordStore(config.recordsDbPath, config.recordsSeedPath),
+      inject: [CAPTURE_CONFIG],
+    },
     {
       provide: ManifestSigner,
       useFactory: (config: CaptureConfig) => new HmacManifestSigner(config.integritySecret),
@@ -77,7 +83,8 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
     ExpireStaleCapturesService,
     CaptureExpiryScheduler,
     ReconcileCreditsService,
-    CreditReconciliationScheduler,
+    ReconciliationScheduler,
+    ReconcileRecordsService,
   ],
 })
 export class CaptureModule {}
