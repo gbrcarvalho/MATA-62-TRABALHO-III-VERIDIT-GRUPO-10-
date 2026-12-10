@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { EmailQueuePublisher } from '@veridit/messaging';
 import {
   ArtifactHasher,
@@ -28,6 +30,7 @@ import {
 import { CaptureController } from './infra/controllers/capture.controller.js';
 import { CaptureExpiryScheduler } from './infra/schedulers/capture-expiry.scheduler.js';
 import { FakeCaptureEngine } from './infra/engine/fake-capture.engine.js';
+import { PlaywrightCaptureEngine } from './infra/engine/playwright-capture.engine.js';
 import { HttpCreditsGateway } from './infra/gateways/http-credits.gateway.js';
 import { ReconcileCreditsService } from './application/reconcile-credits.service.js';
 import { ReconciliationScheduler } from './infra/schedulers/reconciliation.scheduler.js';
@@ -54,7 +57,18 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
       useFactory: (config: CaptureConfig) => new JsonCaptureRepository(config.captureDbPath),
       inject: [CAPTURE_CONFIG],
     },
-    { provide: CaptureEngine, useClass: FakeCaptureEngine },
+    {
+      provide: CaptureEngine,
+      useFactory: (config: CaptureConfig) =>
+        config.engine === 'playwright'
+          ? new PlaywrightCaptureEngine({
+              headless: config.playwright.headless,
+              timeoutMs: config.playwright.timeoutMs,
+              workDirectory: join(tmpdir(), 'veridit-capture-work'),
+            })
+          : new FakeCaptureEngine(),
+      inject: [CAPTURE_CONFIG],
+    },
     {
       provide: ArtifactStorage,
       useFactory: (config: CaptureConfig) => new LocalImmutableArtifactStorage(config.storageDir),
