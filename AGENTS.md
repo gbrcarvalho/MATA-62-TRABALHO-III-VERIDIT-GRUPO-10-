@@ -58,19 +58,19 @@ Estilo: **arquitetura baseada em serviços** (ADR-0005).
 
 Serviços e estado atual:
 
-| Serviço                   | Pasta                | Estado                                                                                                                                                    |
-| ------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contas                    | `apps/accounts`      | Implementado (REQ-01, 03); API de REQ-02 com páginas no web, sem proxy no gateway; bcrypt, política de senha, emite JWT e não valida token nem faz logout |
-| Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13)                                                                                                                    |
-| API Gateway               | `apps/api-gateway`   | Implementado (login, cadastro, logout, verificação local de JWT, proxy de records e health)                                                               |
-| Frontend                  | `apps/web`           | Implementado para os requisitos atuais; páginas de créditos são estáticas                                                                                 |
+| Serviço                   | Pasta                | Estado                                                                                                                                                                 |
+| ------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contas                    | `apps/accounts`      | Implementado (REQ-01, 03); API de REQ-02 com páginas no web, sem proxy no gateway; bcrypt, política de senha, emite JWT e não valida token nem faz logout              |
+| Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13)                                                                                                                                 |
+| API Gateway               | `apps/api-gateway`   | Implementado (login, cadastro, logout, verificação local de JWT, proxy de records e health)                                                                            |
+| Frontend                  | `apps/web`           | Implementado para os requisitos atuais; páginas de créditos são estáticas                                                                                              |
 | Captura                   | `apps/capture`       | Implementado (REQ-08, 09, 10, 11a, 11b) no backend; sem proxy no gateway e sem páginas no web; motor fake ou Playwright; créditos e registros com desvios documentados |
-| Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; sem proxy no gateway/web       |
-| Notificações              | `apps/notifications` | Implementado (consumo e envio por SMTP); consumers RabbitMQ/filesystem/memory; producers de Créditos/Contas integrados; broker real e retry pendentes     |
-| Biblioteca de Integridade | `packages/integrity` | Implementado — SHA-256, carimbo de tempo (`TimestampProvider`) e HMAC-SHA256 do manifesto, com portas e adaptadores                                       |
-| Contratos compartilhados  | `packages/contracts` | Implementado — `Message`, `parseMessage`, builders e `escapeHtml`                                                                                         |
-| Mensageria                | `packages/messaging` | Implementado — config, porta, publishers (memory/RabbitMQ/filesystem) e topologia RabbitMQ                                                                |
-| Código compartilhado      | `packages/shared`    | Pasta vazia                                                                                                                                               |
+| Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; sem proxy no gateway/web                    |
+| Notificações              | `apps/notifications` | Implementado (consumo e envio por SMTP); consumers RabbitMQ/filesystem/memory; producers de Créditos/Contas integrados; broker real e retry pendentes                  |
+| Biblioteca de Integridade | `packages/integrity` | Implementado — SHA-256, carimbo de tempo (`TimestampProvider`) e HMAC-SHA256 do manifesto, com portas e adaptadores                                                    |
+| Contratos compartilhados  | `packages/contracts` | Implementado — `Message`, `parseMessage`, builders e `escapeHtml`                                                                                                      |
+| Mensageria                | `packages/messaging` | Implementado — config, porta, publishers (memory/RabbitMQ/filesystem) e topologia RabbitMQ                                                                             |
+| Código compartilhado      | `packages/shared`    | Pasta vazia                                                                                                                                                            |
 
 ### Rotas atuais do gateway
 
@@ -122,13 +122,13 @@ O Serviço de Notificações não expõe rotas de envio: as mensagens chegam pel
 
 ### Rotas atuais do Serviço de Captura
 
-| Rota                            | Acesso                                                        | Resposta                                                                 |
-| ------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `GET /health`                   | Público                                                       | `200` com `{ status: 'ok' }`                                             |
-| `POST /captures`                | `X-User-Id`, `X-User-Email` e `X-User-Name` obrigatórios      | `201` (`COMPLETED` para tela, `CAPTURING` para vídeo, `INTERRUPTED` em falha); `422` sem saldo; `502` se Créditos ou Registros indisponíveis |
-| `GET /captures/:id`             | `X-User-Id` obrigatório                                       | `200`; `404` para captura de outro usuário                               |
-| `POST /captures/:id/complete`   | `X-User-Id` obrigatório                                       | `200` (idempotente); `409` se interrompida; `502` se o registro não for gravado (repetível) |
-| `POST /captures/:id/interrupt`  | `X-User-Id` obrigatório                                       | `200` (idempotente); `409` se concluída                                  |
+| Rota                           | Acesso                                                   | Resposta                                                                                                                                     |
+| ------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                  | Público                                                  | `200` com `{ status: 'ok' }`                                                                                                                 |
+| `POST /captures`               | `X-User-Id`, `X-User-Email` e `X-User-Name` obrigatórios | `201` (`COMPLETED` para tela, `CAPTURING` para vídeo, `INTERRUPTED` em falha); `422` sem saldo; `502` se Créditos ou Registros indisponíveis |
+| `GET /captures/:id`            | `X-User-Id` obrigatório                                  | `200`; `404` para captura de outro usuário                                                                                                   |
+| `POST /captures/:id/complete`  | `X-User-Id` obrigatório                                  | `200` (idempotente); `409` se interrompida; `502` se o registro não for gravado (repetível)                                                  |
+| `POST /captures/:id/interrupt` | `X-User-Id` obrigatório                                  | `200` (idempotente); `409` se concluída                                                                                                      |
 
 O Serviço de Captura confia nos headers `X-User-*`, que ainda não são injetados pelo gateway. Não deve ser exposto publicamente antes do proxy autenticado.
 

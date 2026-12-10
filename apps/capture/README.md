@@ -25,36 +25,36 @@ CAPTURE_ENGINE=playwright pnpm --filter capture start:dev
 
 ## Variáveis
 
-| Variável | Padrão | Descrição |
-| --- | --- | --- |
-| `CAPTURE_SERVICE_PORT` | `3005` | Porta HTTP (fica no `.env` da raiz) |
-| `CAPTURE_ENGINE` | `fake` | `fake` (PNG 1×1 e MP4 sintético) ou `playwright` |
-| `CAPTURE_STORAGE_DIR` | `./storage` | Artefatos write-once em `captures/<id>/<arquivo>` |
-| `CAPTURE_DB_PATH` | `./database/captures.json` | Estado das capturas (próprio do serviço) |
-| `CAPTURE_MAX_DURATION_MINUTES` | `10` | Tempo máximo de captura; deve ser menor que `RESERVATION_TTL_MINUTES` (30) |
-| `CAPTURE_RECONCILE_INTERVAL_MINUTES` | `5` | Intervalo da reconciliação de créditos e registros |
-| `CAPTURE_ALLOW_PRIVATE_URLS` | `false` | Permite URLs locais ou privadas |
-| `CREDITS_SERVICE_URL` | `http://localhost:3003` | Serviço de Créditos |
-| `HTTP_TIMEOUT_MS` | `5000` | Timeout das chamadas ao Créditos |
-| `RECORDS_DB_PATH` | `../records/database/records.json` | Arquivo de registros compartilhado (escrita) |
-| `RECORDS_SEED_PATH` | `../records/database/seed.json` | Seed usado na primeira escrita; nunca é alterado |
-| `INTEGRITY_SIGNING_SECRET` | — | Segredo do HMAC (mínimo 32 caracteres; obrigatório em produção) |
-| `PLAYWRIGHT_HEADLESS` | `true` | Navegador sem interface |
-| `PLAYWRIGHT_TIMEOUT_MS` | `30000` | Timeout de navegação |
-| `QUEUE_PROVIDER` | `memory` | `memory`, `rabbitmq` ou `filesystem` (mesmas variáveis do Notificações) |
-| `QUEUE_DIRECTORY`, `RABBITMQ_*`, `RABBITMQ_PREFETCH` | — | Configuração da fila, lida por `@veridit/messaging` |
+| Variável                                             | Padrão                             | Descrição                                                                  |
+| ---------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
+| `CAPTURE_SERVICE_PORT`                               | `3005`                             | Porta HTTP (fica no `.env` da raiz)                                        |
+| `CAPTURE_ENGINE`                                     | `fake`                             | `fake` (PNG 1×1 e MP4 sintético) ou `playwright`                           |
+| `CAPTURE_STORAGE_DIR`                                | `./storage`                        | Artefatos write-once em `captures/<id>/<arquivo>`                          |
+| `CAPTURE_DB_PATH`                                    | `./database/captures.json`         | Estado das capturas (próprio do serviço)                                   |
+| `CAPTURE_MAX_DURATION_MINUTES`                       | `10`                               | Tempo máximo de captura; deve ser menor que `RESERVATION_TTL_MINUTES` (30) |
+| `CAPTURE_RECONCILE_INTERVAL_MINUTES`                 | `5`                                | Intervalo da reconciliação de créditos e registros                         |
+| `CAPTURE_ALLOW_PRIVATE_URLS`                         | `false`                            | Permite URLs locais ou privadas                                            |
+| `CREDITS_SERVICE_URL`                                | `http://localhost:3003`            | Serviço de Créditos                                                        |
+| `HTTP_TIMEOUT_MS`                                    | `5000`                             | Timeout das chamadas ao Créditos                                           |
+| `RECORDS_DB_PATH`                                    | `../records/database/records.json` | Arquivo de registros compartilhado (escrita)                               |
+| `RECORDS_SEED_PATH`                                  | `../records/database/seed.json`    | Seed usado na primeira escrita; nunca é alterado                           |
+| `INTEGRITY_SIGNING_SECRET`                           | —                                  | Segredo do HMAC (mínimo 32 caracteres; obrigatório em produção)            |
+| `PLAYWRIGHT_HEADLESS`                                | `true`                             | Navegador sem interface                                                    |
+| `PLAYWRIGHT_TIMEOUT_MS`                              | `30000`                            | Timeout de navegação                                                       |
+| `QUEUE_PROVIDER`                                     | `memory`                           | `memory`, `rabbitmq` ou `filesystem` (mesmas variáveis do Notificações)    |
+| `QUEUE_DIRECTORY`, `RABBITMQ_*`, `RABBITMQ_PREFETCH` | —                                  | Configuração da fila, lida por `@veridit/messaging`                        |
 
 `memory` e `filesystem` são proibidos com `NODE_ENV=production`.
 
 ## Endpoints
 
-| Método | Rota | Headers | Resposta |
-| --- | --- | --- | --- |
-| `GET` | `/health` | — | `200 { status: 'ok' }` |
-| `POST` | `/captures` | `X-User-Id`, `X-User-Email`, `X-User-Name` | `201` (`COMPLETED` para tela, `CAPTURING` para vídeo, `INTERRUPTED` em falha); `400`, `401`, `422`, `502` |
-| `GET` | `/captures/:id` | `X-User-Id` | `200`; `404` para captura de outro usuário |
-| `POST` | `/captures/:id/complete` | `X-User-Id` | `200` (idempotente se já concluída); `409` se interrompida; `502` se o registro não for gravado (repetível) |
-| `POST` | `/captures/:id/interrupt` | `X-User-Id` | `200` (idempotente); `409` se concluída |
+| Método | Rota                      | Headers                                    | Resposta                                                                                                    |
+| ------ | ------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/health`                 | —                                          | `200 { status: 'ok' }`                                                                                      |
+| `POST` | `/captures`               | `X-User-Id`, `X-User-Email`, `X-User-Name` | `201` (`COMPLETED` para tela, `CAPTURING` para vídeo, `INTERRUPTED` em falha); `400`, `401`, `422`, `502`   |
+| `GET`  | `/captures/:id`           | `X-User-Id`                                | `200`; `404` para captura de outro usuário                                                                  |
+| `POST` | `/captures/:id/complete`  | `X-User-Id`                                | `200` (idempotente se já concluída); `409` se interrompida; `502` se o registro não for gravado (repetível) |
+| `POST` | `/captures/:id/interrupt` | `X-User-Id`                                | `200` (idempotente); `409` se concluída                                                                     |
 
 Erros seguem o formato `{ statusCode, error, message }`.
 

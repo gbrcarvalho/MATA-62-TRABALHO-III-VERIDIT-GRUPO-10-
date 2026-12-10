@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildCaptureCompletedMessage, type CaptureCompletedEmailInput } from './capture-email-builders.js';
+import {
+  buildCaptureCompletedMessage,
+  type CaptureCompletedEmailInput,
+} from './capture-email-builders.js';
 import { parseMessage } from './message-validation.js';
 
 const base: CaptureCompletedEmailInput = {

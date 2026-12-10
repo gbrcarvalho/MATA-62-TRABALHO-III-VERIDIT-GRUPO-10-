@@ -26,19 +26,19 @@ Por se tratar de uma equipe iniciante, cujos integrantes não dominavam toda a s
 
 Seguimos o estilo arquitetural (Service-Based Architecture) definida pelo [grupo 1](https://github.com/LucasC-Soares/Veridit/tree/main).
 
-| Serviço                 | Pasta                | Requisitos atendidos                   | Diagrama UML                                            |
-| ----------------------- | -------------------- | -------------------------------------- | ------------------------------------------------------- |
-| Serviço de Contas       | `apps/accounts`      | REQ-01, REQ-02 (API), REQ-03           | [uml-accounts](docs/diagrams/uml-accounts.md)           |
-| Serviço de Registros    | `apps/records`       | REQ-12, REQ-13                         | [uml-records](docs/diagrams/uml-records.md)             |
-| API Gateway             | `apps/api-gateway`   | REQ-04                                 | —                                                       |
-| Serviço de Créditos     | `apps/credits`       | REQ-05, REQ-06                         | [uml-credits](docs/diagrams/uml-credits.md)             |
-| Serviço de Captura      | `apps/capture`       | REQ-08, REQ-09, REQ-10, REQ-11a, REQ-11b | [uml-capture](docs/diagrams/uml-capture.md)           |
-| Serviço de Notificações | `apps/notifications` | Suporte a REQ-02/05/06/07/10/11 (fila) | [uml-notifications](docs/diagrams/uml-notifications.md) |
+| Serviço                 | Pasta                | Requisitos atendidos                     | Diagrama UML                                            |
+| ----------------------- | -------------------- | ---------------------------------------- | ------------------------------------------------------- |
+| Serviço de Contas       | `apps/accounts`      | REQ-01, REQ-02 (API), REQ-03             | [uml-accounts](docs/diagrams/uml-accounts.md)           |
+| Serviço de Registros    | `apps/records`       | REQ-12, REQ-13                           | [uml-records](docs/diagrams/uml-records.md)             |
+| API Gateway             | `apps/api-gateway`   | REQ-04                                   | —                                                       |
+| Serviço de Créditos     | `apps/credits`       | REQ-05, REQ-06                           | [uml-credits](docs/diagrams/uml-credits.md)             |
+| Serviço de Captura      | `apps/capture`       | REQ-08, REQ-09, REQ-10, REQ-11a, REQ-11b | [uml-capture](docs/diagrams/uml-capture.md)             |
+| Serviço de Notificações | `apps/notifications` | Suporte a REQ-02/05/06/07/10/11 (fila)   | [uml-notifications](docs/diagrams/uml-notifications.md) |
 
 ### Integridade (ADR-0009)
 
-| Pacote               | Conteúdo                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Pacote               | Conteúdo                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/integrity` | SHA-256 por artefato, carimbo de tempo e assinatura HMAC-SHA256 do manifesto, com portas `ArtifactHasher`, `ManifestSigner` e `TimestampProvider` |
 
 O Serviço de Captura usa o pacote para selar cada artefato. A verificação do manifesto é feita pelo mesmo pacote.
@@ -86,18 +86,18 @@ O Serviço de Captura (porta `3005`, `CAPTURE_SERVICE_PORT`) exige `INTEGRITY_SI
 
 Status das implementações em relação às decisões arquiteturais (detalhes em `/docs/adrs`):
 
-| ADR      | Título                                          | Status                                                       |
-| -------- | ----------------------------------------------- | ------------------------------------------------------------ |
-| ADR-0001 | SEGURANÇA                                       | Dívida técnica                                               |
-| ADR-0002 | CONFIABILIDADE                                  | Parcial (captura libera reserva em falha; reconciliação sem broker real) |
-| ADR-0003 | DISPONIBILIDADE                                 | Desvio documentado: reserva síncrona no início ([docs/desvios](docs/desvios/README.md)) |
-| ADR-0005 | ESTILO ARQUITETURAL BASEADO EM SERVIÇOS         | Seguido                                                      |
-| ADR-0006 | DB COMPARTILHADO COM ESQUEMA POR DOMÍNIO        | Desvio documentado: registros compartilhados entre Captura e Registros ([docs/desvios](docs/desvios/README.md)) |
-| ADR-0007 | AUTENTICAÇÃO CENTRALIZADA NO GATEWAY COM TOKENS | Seguido (revogação e reset em memória)                       |
-| ADR-0009 | INTEGRIDADE DOS ARTEFATOS COM HASH E CARIMBO DE TEMPO | Parcial (SHA-256 e HMAC em `packages/integrity`; carimbo do servidor, sem RFC 3161) |
-| ADR-0010 | CAPTURA EXECUTADA NO SERVIDOR                   | Parcial (motor fake e Playwright em `apps/capture`; isolamento de processo pendente) |
-| ADR-0011 | DÉBITO DE CRÉDITOS NA CONCLUSÃO DO REGISTRO     | Desvio documentado: débito pode ficar pendente após a conclusão ([docs/desvios](docs/desvios/README.md)) |
-| ADR-0012 | NOTIFICAÇÕES POR FILA DE TAREFAS                | Parcial (produtores de Créditos, Contas e Captura; retry/idempotência pendentes) |
+| ADR      | Título                                                | Status                                                                                                          |
+| -------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| ADR-0001 | SEGURANÇA                                             | Dívida técnica                                                                                                  |
+| ADR-0002 | CONFIABILIDADE                                        | Parcial (captura libera reserva em falha; reconciliação sem broker real)                                        |
+| ADR-0003 | DISPONIBILIDADE                                       | Desvio documentado: reserva síncrona no início ([docs/desvios](docs/desvios/README.md))                         |
+| ADR-0005 | ESTILO ARQUITETURAL BASEADO EM SERVIÇOS               | Seguido                                                                                                         |
+| ADR-0006 | DB COMPARTILHADO COM ESQUEMA POR DOMÍNIO              | Desvio documentado: registros compartilhados entre Captura e Registros ([docs/desvios](docs/desvios/README.md)) |
+| ADR-0007 | AUTENTICAÇÃO CENTRALIZADA NO GATEWAY COM TOKENS       | Seguido (revogação e reset em memória)                                                                          |
+| ADR-0009 | INTEGRIDADE DOS ARTEFATOS COM HASH E CARIMBO DE TEMPO | Parcial (SHA-256 e HMAC em `packages/integrity`; carimbo do servidor, sem RFC 3161)                             |
+| ADR-0010 | CAPTURA EXECUTADA NO SERVIDOR                         | Parcial (motor fake e Playwright em `apps/capture`; isolamento de processo pendente)                            |
+| ADR-0011 | DÉBITO DE CRÉDITOS NA CONCLUSÃO DO REGISTRO           | Desvio documentado: débito pode ficar pendente após a conclusão ([docs/desvios](docs/desvios/README.md))        |
+| ADR-0012 | NOTIFICAÇÕES POR FILA DE TAREFAS                      | Parcial (produtores de Créditos, Contas e Captura; retry/idempotência pendentes)                                |
 
 ---
 
