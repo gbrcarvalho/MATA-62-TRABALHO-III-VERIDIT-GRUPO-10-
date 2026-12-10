@@ -8,6 +8,7 @@ import {
   TimestampProvider,
 } from '@veridit/integrity';
 import { CompleteCaptureService } from './application/complete-capture.service.js';
+import { ExpireStaleCapturesService } from './application/expire-stale-captures.service.js';
 import { GetCaptureService } from './application/get-capture.service.js';
 import { InterruptCaptureService } from './application/interrupt-capture.service.js';
 import { StartCaptureService } from './application/start-capture.service.js';
@@ -24,6 +25,7 @@ import {
   type CaptureConfig,
 } from './infra/config/capture.config.js';
 import { CaptureController } from './infra/controllers/capture.controller.js';
+import { CaptureExpiryScheduler } from './infra/schedulers/capture-expiry.scheduler.js';
 import { FakeCaptureEngine } from './infra/engine/fake-capture.engine.js';
 import { InMemoryCreditsGateway } from './infra/gateways/in-memory-credits.gateway.js';
 import { RandomUuidIdGenerator } from './infra/ids/random-uuid-id-generator.js';
@@ -65,6 +67,8 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
     CompleteCaptureService,
     StartCaptureService,
     GetCaptureService,
+    ExpireStaleCapturesService,
+    CaptureExpiryScheduler,
   ],
 })
 export class CaptureModule {}

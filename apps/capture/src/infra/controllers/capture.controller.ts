@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { CompleteCaptureService } from '../../application/complete-capture.service.js';
 import { GetCaptureService } from '../../application/get-capture.service.js';
+import { InterruptCaptureService } from '../../application/interrupt-capture.service.js';
 import { StartCaptureService } from '../../application/start-capture.service.js';
 import { CaptureExceptionFilter } from '../filters/capture-exception.filter.js';
 import { CreateCaptureDto } from '../dtos/create-capture.dto.js';
@@ -26,6 +27,7 @@ export class CaptureController {
     private readonly startCapture: StartCaptureService,
     private readonly getCapture: GetCaptureService,
     private readonly completeCapture: CompleteCaptureService,
+    private readonly interruptCapture: InterruptCaptureService,
   ) {}
 
   @Post()
@@ -64,6 +66,17 @@ export class CaptureController {
     @Param('id') id: string,
   ): Promise<CaptureResponseDto> {
     const capture = await this.completeCapture.execute(readUserId(userId), id);
+
+    return toCaptureResponse(capture);
+  }
+
+  @Post(':id/interrupt')
+  @HttpCode(HttpStatus.OK)
+  async interrupt(
+    @Headers('x-user-id') userId: string | undefined,
+    @Param('id') id: string,
+  ): Promise<CaptureResponseDto> {
+    const capture = await this.interruptCapture.execute(readUserId(userId), id);
 
     return toCaptureResponse(capture);
   }
