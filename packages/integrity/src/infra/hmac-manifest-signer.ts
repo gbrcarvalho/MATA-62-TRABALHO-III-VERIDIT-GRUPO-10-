@@ -1,9 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-
-export abstract class ManifestSigner {
-  abstract sign(payload: string): string;
-  abstract verify(payload: string, signature: string): boolean;
-}
+import { ManifestSigner } from '../domain/ports/manifest-signer.js';
 
 const MIN_SECRET_LENGTH = 32;
 const HMAC_SHA256_BYTES = 32;

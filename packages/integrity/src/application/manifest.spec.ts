@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { HmacManifestSigner } from './signer.js';
-import { IntegrityError, sealArtifacts, verifyManifest } from './manifest.js';
-import { sha256 } from './sha256.js';
-import type { SealArtifactsInput } from './types.js';
+import { IntegrityError } from '../domain/errors.js';
+import type { SealArtifactsInput } from '../domain/types.js';
+import { HmacManifestSigner } from '../infra/hmac-manifest-signer.js';
+import { Sha256ArtifactHasher, sha256 } from '../infra/sha256-artifact-hasher.js';
+import { sealArtifacts, verifyManifest } from './manifest.js';
 
 const SECRET = 'test-integrity-secret-with-at-least-32-chars';
 const signer = new HmacManifestSigner(SECRET);
+const hasher = new Sha256ArtifactHasher();
 const timestamp = new Date('2026-12-08T12:00:00.000Z');
 
 function input(overrides: Partial<SealArtifactsInput> = {}): SealArtifactsInput {
@@ -14,6 +16,7 @@ function input(overrides: Partial<SealArtifactsInput> = {}): SealArtifactsInput 
     userId: 'user-1',
     timestamp,
     signer,
+    hasher,
     artifacts: [{ name: 'capture.png', mimeType: 'image/png', bytes: Buffer.from('png-bytes') }],
     ...overrides,
   };
@@ -30,7 +33,7 @@ describe('sealArtifacts', () => {
     expect(manifest.signature).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('calcula hash, tamanho e tipo de cada artefato', () => {
+  it('calcula hash, tamanho e tipo de cada artefato pela porta de hash', () => {
     const manifest = sealArtifacts(input());
 
     expect(manifest.artifacts).toEqual([
@@ -42,6 +45,16 @@ describe('sealArtifacts', () => {
         sealedAt: timestamp.toISOString(),
       },
     ]);
+  });
+
+  it('usa a implementação de hash injetada', () => {
+    const manifest = sealArtifacts(
+      input({
+        hasher: { hash: () => 'f'.repeat(64) } as Sha256ArtifactHasher,
+      }),
+    );
+
+    expect(manifest.artifacts[0].sha256).toBe('f'.repeat(64));
   });
 
   it('ordena os artefatos por nome, independentemente da ordem de entrada', () => {

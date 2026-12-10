@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HmacManifestSigner } from './signer.js';
+import { HmacManifestSigner } from './hmac-manifest-signer.js';
 
 const SECRET = 'test-integrity-secret-with-at-least-32-chars';
 

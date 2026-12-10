@@ -1,4 +1,5 @@
-import type { ManifestSigner } from './signer.js';
+import type { ArtifactHasher } from './ports/artifact-hasher.js';
+import type { ManifestSigner } from './ports/manifest-signer.js';
 
 export type ArtifactInput = {
   name: string;
@@ -28,5 +29,6 @@ export type SealArtifactsInput = {
   userId: string;
   artifacts: ArtifactInput[];
   timestamp: Date;
+  hasher: ArtifactHasher;
   signer: ManifestSigner;
 };

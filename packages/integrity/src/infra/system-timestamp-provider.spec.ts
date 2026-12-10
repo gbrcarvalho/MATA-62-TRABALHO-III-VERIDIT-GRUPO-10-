@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SystemTimestampProvider } from './timestamp.js';
+import { SystemTimestampProvider } from './system-timestamp-provider.js';
 
 describe('SystemTimestampProvider', () => {
   it('devolve a data atual do relógio do sistema', () => {

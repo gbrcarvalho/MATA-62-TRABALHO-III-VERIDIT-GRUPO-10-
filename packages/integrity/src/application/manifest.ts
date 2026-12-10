@@ -1,20 +1,14 @@
-import type { ManifestSigner } from './signer.js';
-import { sha256 } from './sha256.js';
+import { IntegrityError } from '../domain/errors.js';
+import type { ArtifactHasher } from '../domain/ports/artifact-hasher.js';
+import type { ManifestSigner } from '../domain/ports/manifest-signer.js';
 import type {
   ArtifactInput,
   IntegrityManifest,
   SealArtifactsInput,
   SealedArtifact,
-} from './types.js';
+} from '../domain/types.js';
 
 const ARTIFACT_NAME_PATTERN = /^[A-Za-z0-9._-]+$/;
-
-export class IntegrityError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'IntegrityError';
-  }
-}
 
 export function sealArtifacts(input: SealArtifactsInput): IntegrityManifest {
   if (input.artifacts.length === 0) {
@@ -25,7 +19,7 @@ export function sealArtifacts(input: SealArtifactsInput): IntegrityManifest {
   const seen = new Set<string>();
 
   const artifacts: SealedArtifact[] = input.artifacts
-    .map((artifact) => sealArtifact(artifact, sealedAt, seen))
+    .map((artifact) => sealArtifact(artifact, sealedAt, seen, input.hasher))
     .sort((a, b) => compareNames(a.name, b.name));
 
   const payload = canonicalPayload({
@@ -62,6 +56,7 @@ function sealArtifact(
   artifact: ArtifactInput,
   sealedAt: string,
   seen: Set<string>,
+  hasher: ArtifactHasher,
 ): SealedArtifact {
   if (!ARTIFACT_NAME_PATTERN.test(artifact.name)) {
     throw new IntegrityError(`Nome de artefato inválido: ${artifact.name}`);
@@ -81,7 +76,7 @@ function sealArtifact(
     name: artifact.name,
     mimeType: artifact.mimeType,
     size: artifact.bytes.length,
-    sha256: sha256(artifact.bytes),
+    sha256: hasher.hash(artifact.bytes),
     sealedAt,
   };
 }

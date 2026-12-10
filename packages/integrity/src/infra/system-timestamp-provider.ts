@@ -1,6 +1,4 @@
-export abstract class TimestampProvider {
-  abstract now(): Date;
-}
+import { TimestampProvider } from '../domain/ports/timestamp-provider.js';
 
 export class SystemTimestampProvider extends TimestampProvider {
   now(): Date {
