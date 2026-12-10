@@ -5,6 +5,13 @@ export class RecordNotFound extends Error {
   }
 }
 
+export class RecordsStoreUnavailable extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RecordsStoreUnavailable';
+  }
+}
+
 export class InvalidRecordsQuery extends Error {
   constructor(message: string) {
     super(message);

@@ -10,7 +10,14 @@ import { JsonRecordsRepository } from './infra/repositories/json-records.reposit
   providers: [
     ListRecordsService,
     GetRecordDetailService,
-    { provide: RecordsRepository, useClass: JsonRecordsRepository },
+    {
+      provide: RecordsRepository,
+      useFactory: () =>
+        new JsonRecordsRepository(
+          process.env.RECORDS_DB_PATH?.trim() || './database/records.json',
+          process.env.RECORDS_SEED_PATH?.trim() || './database/seed.json',
+        ),
+    },
   ],
 })
 export class RecordsModule {}

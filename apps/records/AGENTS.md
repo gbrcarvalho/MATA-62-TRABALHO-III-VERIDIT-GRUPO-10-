@@ -39,14 +39,14 @@ Este app implementa **somente leitura** de registros:
 - **REQ-12**: `GET /records` lista registros do usuário.
 - **REQ-13**: `GET /records/:recordId` devolve o detalhe de um registro do usuário.
 
-Não há criação de registros, captura, integridade, escrita em banco nem produtores de eventos nesta fase. Consulte `README.md` para o estado atual e `PENDING.md` para as dívidas.
+Este app não grava registros. Quem escreve é o Serviço de Captura, no mesmo arquivo JSON (desvio da ADR-006, ver `docs/desvios/DESVIO-ADR006-registros-compartilhado.md`). Não há criação de registros, integridade nem produtores de eventos aqui. Consulte `README.md` para o estado atual e `PENDING.md` para as dívidas.
 
 ### Estrutura e fluxo
 
 ```text
 RecordsController -> ListRecordsService / GetRecordDetailService
                   -> RecordsRepository (porta abstrata)
-                  -> JsonRecordsRepository (seed em memória)
+                  -> JsonRecordsRepository (relê o JSON a cada consulta)
 ```
 
 - `src/domain/`: enums `RecordStatus`/`DataType`, tipo `EvidenceRecord`, `ListRecordsQuery`, `Page<T>`, erros de domínio e a porta `RecordsRepository`.
@@ -55,8 +55,8 @@ RecordsController -> ListRecordsService / GetRecordDetailService
 - `src/application/get-record-detail.service.ts`: caso de uso de detalhe; lança `RecordNotFound` quando não encontra.
 - `src/infra/controllers/records.controller.ts`: rotas, header `X-User-Id`, parsing da query e mapeamento para DTOs.
 - `src/infra/dtos/`: DTOs de resposta, envelope paginado e `parse-list-records-query.ts`.
-- `src/infra/filters/records-exception.filter.ts`: traduz erros de domínio para `404`/`400`.
-- `src/infra/repositories/json-records.repository.ts`: implementa a porta e opera sobre `database/seed.json`.
+- `src/infra/filters/records-exception.filter.ts`: traduz erros de domínio para `404`/`400`/`503`.
+- `src/infra/repositories/json-records.repository.ts`: implementa a porta; relê o arquivo de registros a cada consulta.
 - `src/records.module.ts`: wiring dos controllers, services e adapter; `app.module.ts` apenas importa esse módulo.
 
 ### Contratos e regras
@@ -72,7 +72,7 @@ RecordsController -> ListRecordsService / GetRecordDetailService
 
 ### Dados
 
-- O `JsonRecordsRepository` carrega `./database/seed.json` no `onModuleInit` e mantém os dados em memória; não há escrita.
+- O `JsonRecordsRepository` relê o arquivo a cada consulta, sem cache de boot. Ordem de leitura: `RECORDS_DB_PATH` (padrão `./database/records.json`) e, se ele não existir, `RECORDS_SEED_PATH` (padrão `./database/seed.json`). Leitura com retry em `EPERM`/`EBUSY`; falha persistente ou JSON inválido responde `503`.
 - O caminho é relativo ao diretório de execução. Rode os scripts via `pnpm --filter records ...` para que o cwd seja `apps/records`.
 - O usuário de demonstração do seed é `25e74d09-a55e-4ac1-b12d-3e55ef92b034`.
 
@@ -101,4 +101,4 @@ Ao alterar contratos, filtros, paginação ou erros, atualize `README.md`, `PEND
 - `start:prod` está com `node dist/main --env-file=../../.env`; o Node espera `node --env-file=../../.env dist/main`.
 - A validação de query não rejeita `page=0`, páginas negativas ou `pageSize` negativo.
 - O serviço não deve ser exposto diretamente: qualquer cliente poderia falsificar `X-User-Id`.
-- O seed não é validado; JSON inválido quebra o boot.
+- O arquivo de registros não é validado no boot; JSON inválido responde `503` em cada consulta até ser corrigido.
