@@ -6,7 +6,7 @@ Guia para agentes que trabalham neste repositório. Leia este arquivo antes de a
 
 O Veridit é uma aplicação de **registros online para uso como evidência**: o usuário compra créditos, registra conteúdo da web (captura de tela ou vídeo) e consulta os registros depois. O valor do produto depende de o próprio sistema conseguir provar que os artefatos não foram alterados.
 
-Este repositório é o **Trabalho III**: implementação de 30% do sistema, cobrindo **7 dos 16 requisitos** e a API de recuperação de senha (REQ-02) no Serviço de Contas:
+Este repositório é o **Trabalho III**: implementação de 30% do sistema, cobrindo os requisitos da tabela abaixo e a API de recuperação de senha (REQ-02) no Serviço de Contas:
 
 | Requisito | Descrição                                    | Onde está          |
 | --------- | -------------------------------------------- | ------------------ |
@@ -16,10 +16,15 @@ Este repositório é o **Trabalho III**: implementação de 30% do sistema, cobr
 | REQ-04    | Sair do sistema                              | `apps/api-gateway` |
 | REQ-05    | Comprar créditos                             | `apps/credits`     |
 | REQ-06    | Pagar créditos (Mercado Pago ou Pix)         | `apps/credits`     |
+| REQ-08    | Iniciar registro                             | `apps/capture`     |
+| REQ-09    | Concluir gravação                            | `apps/capture`     |
+| REQ-10    | Confirmar gravação por e-mail                | `apps/capture`     |
+| REQ-11a   | Concluir captura de tela                     | `apps/capture`     |
+| REQ-11b   | Confirmar captura de tela por e-mail         | `apps/capture`     |
 | REQ-12    | Listar registros realizados                  | `apps/records`     |
 | REQ-13    | Visualizar detalhes dos registros            | `apps/records`     |
 
-O restante (captura, integridade, banco real, o produtor da fila de notificações da Captura, a integração dos créditos com gateway/web e o proxy do reset no gateway) está previsto na arquitetura, mas ainda não implementado.
+O restante (banco real, integração dos créditos e da captura com gateway/web, e o proxy do reset no gateway) está previsto na arquitetura, mas ainda não implementado. A captura está implementada no backend (`apps/capture`), com a biblioteca de integridade em `packages/integrity`.
 
 ## 2. Documentação que manda nas decisões
 
@@ -59,10 +64,10 @@ Serviços e estado atual:
 | Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13)                                                                                                                    |
 | API Gateway               | `apps/api-gateway`   | Implementado (login, cadastro, logout, verificação local de JWT, proxy de records e health)                                                               |
 | Frontend                  | `apps/web`           | Implementado para os requisitos atuais; páginas de créditos são estáticas                                                                                 |
-| Captura                   | `apps/capture`       | Pasta vazia                                                                                                                                               |
+| Captura                   | `apps/capture`       | Implementado (REQ-08, 09, 10, 11a, 11b) no backend; sem proxy no gateway e sem páginas no web; motor fake ou Playwright; créditos e registros com desvios documentados |
 | Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; sem proxy no gateway/web       |
 | Notificações              | `apps/notifications` | Implementado (consumo e envio por SMTP); consumers RabbitMQ/filesystem/memory; producers de Créditos/Contas integrados; broker real e retry pendentes     |
-| Biblioteca de Integridade | `packages/integrity` | Pasta vazia                                                                                                                                               |
+| Biblioteca de Integridade | `packages/integrity` | Implementado — SHA-256, carimbo de tempo (`TimestampProvider`) e HMAC-SHA256 do manifesto, com portas e adaptadores                                       |
 | Contratos compartilhados  | `packages/contracts` | Implementado — `Message`, `parseMessage`, builders e `escapeHtml`                                                                                         |
 | Mensageria                | `packages/messaging` | Implementado — config, porta, publishers (memory/RabbitMQ/filesystem) e topologia RabbitMQ                                                                |
 | Código compartilhado      | `packages/shared`    | Pasta vazia                                                                                                                                               |
@@ -115,6 +120,18 @@ O Serviço de Créditos confia no header `X-User-Id`, mas o gateway ainda não f
 
 O Serviço de Notificações não expõe rotas de envio: as mensagens chegam pela fila (RabbitMQ em produção, spool `filesystem` para demo local, provider `memory` em desenvolvimento/testes). O gateway ainda não faz proxy desse serviço porque não há rota pública a encaminhar.
 
+### Rotas atuais do Serviço de Captura
+
+| Rota                            | Acesso                                                        | Resposta                                                                 |
+| ------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `GET /health`                   | Público                                                       | `200` com `{ status: 'ok' }`                                             |
+| `POST /captures`                | `X-User-Id`, `X-User-Email` e `X-User-Name` obrigatórios      | `201` (`COMPLETED` para tela, `CAPTURING` para vídeo, `INTERRUPTED` em falha); `422` sem saldo; `502` se Créditos ou Registros indisponíveis |
+| `GET /captures/:id`             | `X-User-Id` obrigatório                                       | `200`; `404` para captura de outro usuário                               |
+| `POST /captures/:id/complete`   | `X-User-Id` obrigatório                                       | `200` (idempotente); `409` se interrompida; `502` se o registro não for gravado (repetível) |
+| `POST /captures/:id/interrupt`  | `X-User-Id` obrigatório                                       | `200` (idempotente); `409` se concluída                                  |
+
+O Serviço de Captura confia nos headers `X-User-*`, que ainda não são injetados pelo gateway. Não deve ser exposto publicamente antes do proxy autenticado.
+
 ## 4. Estrutura do monorepo
 
 ```text
@@ -124,10 +141,10 @@ O Serviço de Notificações não expõe rotas de envio: as mensagens chegam pel
 │   ├── records/        # NestJS — listagem e detalhe de registros
 │   ├── api-gateway/    # NestJS — autenticação centralizada, logout e health
 │   ├── web/            # Next.js (App Router) — interface
-│   ├── capture/        # vazio
+│   ├── capture/        # NestJS — captura de tela e gravação, selagem, créditos e e-mail (ports & adapters)
 │   ├── credits/        # NestJS — créditos, pagamentos, saldo e reservas (infraestrutura in-memory)
 │   └── notifications/  # NestJS — consumo da fila de e-mail e envio por SMTP (MailDev/Brevo)
-├── packages/           # contracts, messaging (implementados); integrity, shared (vazios)
+├── packages/           # contracts, messaging, integrity (implementados); shared (vazio)
 ├── database/migrations # vazio (PostgreSQL previsto na ADR-0006)
 ├── infrastructure/     # rabbitmq (README); docker, nginx previstos
 ├── docs/               # ADRs, decisões D1/D2, diagramas, contribuição
@@ -202,6 +219,10 @@ Variáveis de ambiente (ver `env.example`):
 - `JWT_SECRET` (obrigatório no `.env` da raiz; o mesmo valor deve ser usado pelo Serviço de Contas e pelo gateway)
 - `JWT_EXPIRATION` (segundos; lida pelo Serviço de Contas; inteiro positivo, padrão 1200)
 - `HTTP_TIMEOUT_MS` (timeout das chamadas do gateway aos serviços internos; padrão 5000 ms)
+- `CAPTURE_SERVICE_PORT` (porta do Serviço de Captura; padrão 3005), `CAPTURE_ENGINE` (`fake` ou `playwright`), `CAPTURE_STORAGE_DIR`, `CAPTURE_DB_PATH`, `CAPTURE_MAX_DURATION_MINUTES` (padrão 10, menor que `RESERVATION_TTL_MINUTES`), `CAPTURE_RECONCILE_INTERVAL_MINUTES` (padrão 5), `CAPTURE_ALLOW_PRIVATE_URLS` (padrão `false`)
+- `RECORDS_DB_PATH` / `RECORDS_SEED_PATH` (registros compartilhados entre Captura, que escreve, e Registros, que lê; ver desvio da ADR-006)
+- `INTEGRITY_SIGNING_SECRET` (segredo do HMAC do Serviço de Captura; mínimo 32 caracteres; obrigatório em produção)
+- `PLAYWRIGHT_HEADLESS`, `PLAYWRIGHT_TIMEOUT_MS` (motor Playwright do Serviço de Captura)
 - `MAIL_PROVIDER` (`console` fora de produção; `brevo` envia direto; `queue` publica na fila; `console` é proibido com `NODE_ENV=production`)
 - `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` (obrigatórias quando `MAIL_PROVIDER=brevo`)
 - `PASSWORD_RESET_URL` (link enviado no e-mail; padrão `http://localhost:3000/reset-password`)
@@ -307,8 +328,19 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - Créditos e Contas publicam o contrato `Message` (`{ name, email, subject, content }`) usando os builders de `@veridit/contracts`.
 - O teste de integração do Serviço de Notificações usa o `maildev` em processo (`servers.storage.getAll()`), sem Docker nem porta web, e cobre o round-trip do spool `filesystem`. A porta SMTP é `1025` por padrão e configurável por `MAILDEV_SMTP_PORT`; o teste só roda em `pnpm --filter notifications test:integration`.
 - O envio real no Brevo ainda não foi validado: o adapter é Nodemailer/SMTP genérico e o `.env` de produção precisa de `SMTP_USER`/`SMTP_PASS`.
-- Não há migrations, banco PostgreSQL, broker RabbitMQ em execução, biblioteca de integridade nem armazenamento de artefatos. As pastas existem vazias para a evolução prevista.
+- Não há migrations nem banco PostgreSQL. Não há broker RabbitMQ em execução neste ambiente. O armazenamento de artefatos é local, sem WORM real.
 - `database/migrations` e `infrastructure` estão vazios; não invente uma stack de infraestrutura sem consultar as ADRs e o usuário.
+- **Desvios documentados** (ADRs não alteradas; ver `docs/desvios/README.md`):
+  - ADR-0006: a Captura lê e escreve em `apps/records/database/records.json`, e o Registros só lê. Escala limitada a uma instância por host.
+  - ADR-0003: o início da captura faz reserva síncrona no Créditos e responde `502` sem persistir quando o Créditos está indisponível.
+  - ADR-0011: a conclusão salva o artefato mesmo com o débito pendente (`COMMIT_PENDING`); reconciliação periódica e `UNSETTLED` para revisão manual.
+- O Serviço de Captura usa **ports & adapters**: `domain/ports`, `application` e `infra`. Adaptadores são escolhidos no `capture.module.ts` por configuração. Não há `ConfigModule` nem `@nestjs/schedule`: o `.env` é carregado pelo `--env-file` e os schedulers usam `setInterval` com `unref`.
+- O motor fake gera PNG 1×1 e MP4 sintético. O Playwright gera WebM (MP4 exigiria ffmpeg) e exige `playwright install chromium`.
+- O armazenamento de artefatos é local e write-once (`wx` + `chmod` best-effort). No Windows o `chmod` pode não ter efeito; não é WORM real.
+- Os schedulers de expiração (5 min) e de reconciliação de créditos e registros (`CAPTURE_RECONCILE_INTERVAL_MINUTES`) usam um lock de arquivo `captures.lock`. Lock abandonado é assumido após 10 min.
+- O estado da captura (`captures.json`) é escrito de forma atômica com mutex em processo. Arquivo corrompido falha com mensagem clara e não é sobrescrito.
+- Sem proxy no gateway nem páginas no web para a captura; os endpoints assumem que os headers `X-User-*` vieram do gateway.
+- O Serviço de Captura ainda não tem RFC 3161 nem DLQ/retry próprios: a publicação do e-mail é best-effort e a fila é do `@veridit/messaging`.
 
 ## 10. Fluxo para implementar um requisito
 
