@@ -23,16 +23,16 @@ src/
 
 ## API
 
-| Export                                       | Descrição                                                              |
-| -------------------------------------------- | ---------------------------------------------------------------------- |
-| `EmailQueuePublisher`                        | Porta abstrata com `publish(message)` e `close()`.                     |
-| `InMemoryEmailQueuePublisher`                | Guarda as mensagens em memória; não entrega nada. Usado em dev/testes. |
-| `RabbitMqEmailQueuePublisher`                | Publica no RabbitMQ com mensagem persistente e `messageId`.            |
-| `declareEmailQueueTopology(channel, config)` | Declara exchange, fila, DLX/DLQ e bindings de forma idempotente.       |
-| `loadEmailQueueConfig(env?)`                 | Lê e valida a configuração da fila.                                    |
-| `EmailQueueConfig` / `QueueProvider`         | Tipos da configuração (`memory` ou `rabbitmq`).                        |
-| `EmailQueueLogger`                           | Interface mínima de log aceita pelos adaptadores.                      |
-| `EMAIL_QUEUE_DEFAULTS`                       | Nomes padrão de exchange, fila, routing key e prefetch.                |
+| Export                                       | Descrição                                                                                                |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `EmailQueuePublisher`                        | Porta abstrata com `publish(message)` e `close()`.                                                       |
+| `InMemoryEmailQueuePublisher`                | Guarda as mensagens em memória (`published`) e permite `clear()`; não entrega nada. Usado em dev/testes. |
+| `RabbitMqEmailQueuePublisher`                | Publica no RabbitMQ com mensagem persistente e `messageId`.                                              |
+| `declareEmailQueueTopology(channel, config)` | Declara exchange, fila, DLX/DLQ e bindings de forma idempotente.                                         |
+| `loadEmailQueueConfig(env?)`                 | Lê e valida a configuração da fila.                                                                      |
+| `EmailQueueConfig` / `QueueProvider`         | Tipos da configuração (`memory` ou `rabbitmq`).                                                          |
+| `EmailQueueLogger`                           | Interface mínima de log aceita pelos adaptadores.                                                        |
+| `EMAIL_QUEUE_DEFAULTS`                       | Nomes padrão de exchange, fila, routing key e prefetch.                                                  |
 
 ## Configuração
 
@@ -65,11 +65,7 @@ Guardas:
 ## Uso como produtor
 
 ```ts
-import {
-  EmailQueuePublisher,
-  RabbitMqEmailQueuePublisher,
-  loadEmailQueueConfig,
-} from '@veridit/messaging';
+import { RabbitMqEmailQueuePublisher, loadEmailQueueConfig } from '@veridit/messaging';
 
 const config = loadEmailQueueConfig();
 const publisher = new RabbitMqEmailQueuePublisher(config, { logger: console });

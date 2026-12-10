@@ -18,6 +18,17 @@ A fila principal é criada **já com** os argumentos de dead-letter. RabbitMQ n�
 
 Mensagens rejeitadas com `nack(msg, false, false)` (payload inválido ou falha no envio) vão para a DLQ. Retry com backoff, idempotência e reprocessamento automático da DLQ ainda não existem — ver [`apps/notifications/PENDING.md`](../../apps/notifications/PENDING.md).
 
+## Quem publica hoje
+
+| Produtor                             | Evento                                        | Configuração                                      |
+| ------------------------------------ | --------------------------------------------- | ------------------------------------------------- |
+| Créditos                             | Confirmação de compra no webhook de pagamento | `QUEUE_PROVIDER=rabbitmq` no `.env` da raiz       |
+| Contas                               | Reset de senha                                | `MAIL_PROVIDER=queue` + `QUEUE_PROVIDER=rabbitmq` |
+| Captura                              | Conclusão/falha de captura (futuro)           | ainda não implementado                            |
+| Smoke (`scripts/rabbitmq-smoke.mjs`) | Mensagem de exemplo para validar a topologia  | `QUEUE_PROVIDER=rabbitmq`                         |
+
+`MAIL_PROVIDER=queue` só existe no Serviço de Contas; Créditos sempre publica quando confirma um pagamento.
+
 ## Variáveis
 
 ```env
@@ -87,6 +98,49 @@ node --env-file=.env scripts/rabbitmq-smoke.mjs
 
 # exercita a DLQ: o consumer rejeita o payload e a mensagem cai em notifications.email.dlq
 node --env-file=.env scripts/rabbitmq-smoke.mjs --invalid
+```
+
+Em vez do smoke, o terminal 3 pode subir um produtor real.
+
+**Contas (reset de senha)** — exige `MAIL_PROVIDER=queue`:
+
+```bash
+pnpm --filter accounts start:dev
+
+curl -X POST http://localhost:3001/auth/forgot-password \
+  -H "Content-Type: application/json" \
+  -d '{"email":"joao@example.com"}'
+```
+
+**Créditos (confirmação de compra)** — crie a compra, copie o `externalId` embutido no `checkoutUrl` e envie o webhook:
+
+```bash
+pnpm --filter credits start:dev
+
+curl -X POST http://localhost:3003/credits/purchases \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: demo-user" \
+  -d '{
+    "packageId":"pkg-basic",
+    "paymentProvider":"mercadopago",
+    "billingData":{
+      "fullName":"João da Silva",
+      "email":"joao@example.com",
+      "phone":"11999999999",
+      "cpf":"12345678909",
+      "zipCode":"01001000",
+      "address":"Rua Exemplo",
+      "number":"100",
+      "neighborhood":"Centro",
+      "city":"São Paulo",
+      "state":"SP"
+    }
+  }'
+
+# use o externalId que aparece no checkoutUrl retornado (https://.../mock/mp-<uuid>)
+curl -X POST http://localhost:3003/credits/webhooks/payment \
+  -H "Content-Type: application/json" \
+  -d '{"externalId":"mp-<uuid>"}'
 ```
 
 Conferências:

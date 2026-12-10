@@ -17,9 +17,10 @@ flowchart TD
     J --> K["Credita creditAmount no saldo disponível"]
     K --> L["Marca a Purchase como PAID e registra paidAt"]
     L --> M["Persiste a Purchase e o CreditBalance"]
-    M --> N["Publica EmailRequestMessage PURCHASE_CONFIRMED na fila"]
-    N --> O[/"200 OK"/]
+    M --> N{"Publica Message com buildPurchaseConfirmationMessage"}
+    N -- "Sucesso" --> O[/"200 OK"/]
+    N -- "Falha: log warn" --> O
     O --> Z
 ```
 
-> O processamento é idempotente: se a compra já estiver `PAID`, a chamada retorna `200` sem creditar o saldo novamente. O webhook é público e não exige `X-User-Id`; a validação da assinatura do provedor será adicionada na integração real (Task 15).
+> O processamento é idempotente: se a compra já estiver `PAID`, a chamada retorna `200` sem creditar o saldo novamente. O webhook é público e não exige `X-User-Id`; a validação da assinatura do provedor será adicionada na integração real (Task 15). `QUEUE_PROVIDER=memory` não entrega a mensagem; `rabbitmq` publica em `veridit.notifications`. Retry/backoff e idempotência ficam para a Etapa E.

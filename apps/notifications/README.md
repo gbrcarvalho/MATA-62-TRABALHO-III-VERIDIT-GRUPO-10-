@@ -4,7 +4,7 @@ Serviço do ecossistema Veridit responsável por consumir a fila de e-mail e ent
 
 O envio é assíncrono para que uma falha de e-mail não atrase nem interrompa captura, compra de créditos ou recuperação de senha (ADR-0012). O serviço é implantado de forma independente (ADR-0005) e não acessa o banco de outro domínio (ADR-0006).
 
-> **Escopo atual:** consumo e envio, com contrato e publisher compartilhados e DLQ. Os serviços produtores (`accounts`, `credits`, `capture`) ainda não publicam nesta fila e não há broker provisionado no repositório. Ver [PENDING.md](PENDING.md).
+> **Escopo atual:** consumo e envio, com contrato e publisher compartilhados e DLQ. Créditos (confirmação de compra) e Contas (`MAIL_PROVIDER=queue`, reset de senha) já publicam nesta fila. A Captura ainda não publica. Não há broker provisionado no repositório. Ver [PENDING.md](PENDING.md).
 
 ---
 
@@ -39,12 +39,20 @@ src/
 ### Fluxo
 
 ```text
-Produtor (smoke/etapa futura) -> fila -> MessageConsumer.start(handler)
+Créditos / Contas -> fila -> MessageConsumer.start(handler)
   -> SendEmailService.execute(Message)
   -> EmailRenderer.render(Message) -> EmailMessage
   -> EmailSender.send(EmailMessage)
   -> Nodemailer -> SMTP (MailDev em testes / Brevo em produção)
 ```
+
+Quem publica hoje:
+
+| Produtor | Quando publica                                | Como                                                       |
+| -------- | --------------------------------------------- | ---------------------------------------------------------- |
+| Créditos | Confirmação de compra no webhook de pagamento | `buildPurchaseConfirmationMessage` + `EmailQueuePublisher` |
+| Contas   | Reset de senha com `MAIL_PROVIDER=queue`      | `buildPasswordResetMessage` + `EmailQueuePublisher`        |
+| Captura  | Conclusão/falha de captura (futuro)           | ainda não implementado                                     |
 
 `Message` e `parseMessage` vêm de `@veridit/contracts`; a configuração da fila, a topologia e os publishers vêm de `@veridit/messaging`.
 
@@ -163,4 +171,4 @@ pnpm --filter notifications test:integration
 
 ## Limitações conhecidas
 
-Consulte [PENDING.md](PENDING.md) para a lista de integrações pendentes (produtores, RabbitMQ provisionado, DLQ/retry/idempotência, Brevo real e contrato compartilhado).
+Consulte [PENDING.md](PENDING.md) para a lista de integrações pendentes (Captura como produtora, RabbitMQ provisionado, retry/idempotência, Brevo real e DLQ reprocessing).

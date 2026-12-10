@@ -19,7 +19,7 @@ Este repositório é o **Trabalho III**: implementação de 30% do sistema, cobr
 | REQ-12    | Listar registros realizados                  | `apps/records`     |
 | REQ-13    | Visualizar detalhes dos registros            | `apps/records`     |
 
-O restante (captura, integridade, banco real, o produtor da fila de notificações da Captura e a integração dos créditos e do reset com gateway/frontend) está previsto na arquitetura, mas ainda não implementado.
+O restante (captura, integridade, banco real, o produtor da fila de notificações da Captura, a integração dos créditos com gateway/web e o proxy do reset no gateway) está previsto na arquitetura, mas ainda não implementado.
 
 ## 2. Documentação que manda nas decisões
 
@@ -45,7 +45,7 @@ Estilo: **arquitetura baseada em serviços** (ADR-0005).
 - **Captura executada no servidor** (ADR-0010), em ambiente isolado, e escalada separadamente (ADR-0003).
 - **Créditos**: reservados ao iniciar o registro e debitados somente na conclusão; falha libera a reserva (ADR-0011).
 - **Pagamentos** via Mercado Pago ou Pix próprio, com confirmação por webhook (ADR-0008).
-- **Serviço de Créditos**: implementa catálogo de pacotes, compras, confirmação de pagamento, saldo e reservas; a infraestrutura atual usa repositórios, gateway de pagamento e fila em memória. Integração com gateway/web e infraestrutura real ainda pendentes.
+- **Serviço de Créditos**: implementa catálogo de pacotes, compras, confirmação de pagamento, saldo e reservas; a infraestrutura atual usa repositórios e gateway de pagamento em memória, com fila compartilhada escolhida por `QUEUE_PROVIDER`. Integração com gateway/web e infraestrutura real ainda pendentes.
 - **Notificações** por fila de tarefas, consumida pelo Serviço de Notificações (ADR-0012). O consumidor entrega por SMTP; Contas (reset, com `MAIL_PROVIDER=queue`) e Créditos (confirmação de compra) publicam na fila via `@veridit/messaging`.
 - **Usuários**: `COMMON` e `LAWYER` na primeira versão; `COMPANY` previsto para depois (D1).
 - **Tipos de conta**: registro declarativo em `apps/accounts/src/domain/account-type.ts` (`UserType`: `COMMON = 0`, `LAWYER = 1`). A entrada usa o nome (`"COMMON"`/`"LAWYER"`) e a resposta usa o código numérico; campos específicos ficam em `Account.attributes`, com `oab` como getter de compatibilidade. Para incluir um tipo, atualize o enum, `ACCOUNT_TYPE_DEFINITIONS` e o DTO/controller; entidade, repositório e serviços de aplicação não mudam.
@@ -53,18 +53,19 @@ Estilo: **arquitetura baseada em serviços** (ADR-0005).
 
 Serviços e estado atual:
 
-| Serviço                   | Pasta                | Estado                                                                                                                                    |
-| ------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Contas                    | `apps/accounts`      | Implementado (REQ-01, 03); API de REQ-02 sem proxy no gateway/web; bcrypt, política de senha, emite JWT e não valida token nem faz logout |
-| Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13)                                                                                                    |
-| API Gateway               | `apps/api-gateway`   | Implementado (login, cadastro, logout, verificação local de JWT, proxy de records e health)                                               |
-| Frontend                  | `apps/web`           | Implementado para os requisitos atuais; páginas de créditos são estáticas                                                                 |
-| Captura                   | `apps/capture`       | Pasta vazia                                                                                                                               |
-| Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios, pagamento e fila em memória; sem proxy no gateway/web                               |
-| Notificações              | `apps/notifications` | Implementado (consumo e envio por SMTP); fila em memória ou RabbitMQ; produtores e broker real pendentes                                  |
-| Biblioteca de Integridade | `packages/integrity` | Pasta vazia                                                                                                                               |
-| Contratos compartilhados  | `packages/contracts` | Pasta vazia                                                                                                                               |
-| Código compartilhado      | `packages/shared`    | Pasta vazia                                                                                                                               |
+| Serviço                   | Pasta                | Estado                                                                                                                                                    |
+| ------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contas                    | `apps/accounts`      | Implementado (REQ-01, 03); API de REQ-02 com páginas no web, sem proxy no gateway; bcrypt, política de senha, emite JWT e não valida token nem faz logout |
+| Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13)                                                                                                                    |
+| API Gateway               | `apps/api-gateway`   | Implementado (login, cadastro, logout, verificação local de JWT, proxy de records e health)                                                               |
+| Frontend                  | `apps/web`           | Implementado para os requisitos atuais; páginas de créditos são estáticas                                                                                 |
+| Captura                   | `apps/capture`       | Pasta vazia                                                                                                                                               |
+| Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; sem proxy no gateway/web       |
+| Notificações              | `apps/notifications` | Implementado (consumo e envio por SMTP); producers de Créditos/Contas integrados; broker real e retry pendentes                                           |
+| Biblioteca de Integridade | `packages/integrity` | Pasta vazia                                                                                                                                               |
+| Contratos compartilhados  | `packages/contracts` | Implementado — `Message`, `parseMessage`, builders e `escapeHtml`                                                                                         |
+| Mensageria                | `packages/messaging` | Implementado — config, porta, publishers e topologia RabbitMQ                                                                                             |
+| Código compartilhado      | `packages/shared`    | Pasta vazia                                                                                                                                               |
 
 ### Rotas atuais do gateway
 
@@ -112,7 +113,7 @@ O Serviço de Créditos confia no header `X-User-Id`, mas o gateway ainda não f
 | ------------- | ------- | ---------------------------- |
 | `GET /health` | Público | `200` com `{ status: 'ok' }` |
 
-O Serviço de Notificações não expõe rotas de envio: as mensagens chegam pela fila (RabbitMQ em produção, fila em memória em desenvolvimento/testes). O gateway ainda não faz proxy desse serviço porque não há rota pública a encaminhar.
+O Serviço de Notificações não expõe rotas de envio: as mensagens chegam pela fila (RabbitMQ em produção, provider `memory` em desenvolvimento/testes). O gateway ainda não faz proxy desse serviço porque não há rota pública a encaminhar.
 
 ## 4. Estrutura do monorepo
 
@@ -126,9 +127,9 @@ O Serviço de Notificações não expõe rotas de envio: as mensagens chegam pel
 │   ├── capture/        # vazio
 │   ├── credits/        # NestJS — créditos, pagamentos, saldo e reservas (infraestrutura in-memory)
 │   └── notifications/  # NestJS — consumo da fila de e-mail e envio por SMTP (MailDev/Brevo)
-├── packages/           # contracts, integrity, shared (vazios)
+├── packages/           # contracts, messaging (implementados); integrity, shared (vazios)
 ├── database/migrations # vazio (PostgreSQL previsto na ADR-0006)
-├── infrastructure/     # docker, nginx, rabbitmq (vazios)
+├── infrastructure/     # rabbitmq (README); docker, nginx previstos
 ├── docs/               # ADRs, decisões D1/D2, diagramas, contribuição
 ├── scripts/create-env.cjs
 ├── pnpm-workspace.yaml
@@ -183,11 +184,15 @@ pnpm --filter credits test:e2e
 pnpm --filter notifications test
 pnpm --filter notifications test:e2e
 pnpm --filter notifications test:integration
+pnpm --filter @veridit/contracts test
+pnpm --filter @veridit/messaging test
 pnpm --filter api-gateway test
 pnpm --filter api-gateway test:e2e
 ```
 
 O `test:e2e` do gateway cobre health, login, cadastro, logout/revogação, proxy de records, CORS e indisponibilidade do upstream. O `test:integration` do Serviço de Notificações sobe o `maildev` (devDependency) em processo e envia um e-mail real por SMTP; não depende de Docker nem de serviço externo e não roda em `test`/`test:e2e`.
+
+Para demonstrar a fila: `pnpm --filter notifications mail:dev` sobe o MailDev e [`infrastructure/rabbitmq/README.md`](infrastructure/rabbitmq/README.md) descreve broker, smoke test (`scripts/rabbitmq-smoke.mjs`) e a demo com Créditos/Contas publicando.
 
 Variáveis de ambiente (ver `env.example`):
 
@@ -287,14 +292,14 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - O gateway não retenta chamadas com falha. Falhas de conexão com o upstream respondem 503, timeouts respondem 504 e demais erros sem resposta 502; erros com resposta preservam o status original. O timeout é configurável por `HTTP_TIMEOUT_MS` (padrão 5000 ms).
 - O Serviço de Contas já foi limpo: não mantém `POST /auth/logout`, `POST /auth/verify`, `AuthGuard` nem repositório de revogação. Ele está organizado em `domain/`, `application/` e `infra/`, com portas abstratas e `class-validator`.
 - O `start:prod` do Serviço de Contas usa a ordem correta (`node --env-file=../../.env --env-file=.env dist/main`); o do gateway também (`node --env-file=../../.env dist/main`). `JWT_SECRET` vem do `.env` da raiz; o `.env` de `apps/accounts` só contém sobrescritas locais.
-- O Serviço de Créditos usa **repositórios, gateway de pagamento e fila em memória**: compras, saldo e reservas são perdidos no restart. Não há Prisma/PostgreSQL, RabbitMQ nem Mercado Pago reais; `DB_PROVIDER`, `QUEUE_PROVIDER`, `PAYMENT_PROVIDER` e `MERCADOPAGO_*` ainda não são lidos.
+- O Serviço de Créditos usa **repositórios e gateway de pagamento em memória**: compras, saldo e reservas são perdidos no restart. A fila usa o publisher compartilhado escolhido por `QUEUE_PROVIDER` (`memory` ou `rabbitmq`). Não há Prisma/PostgreSQL, RabbitMQ provisionado nem Mercado Pago reais; `DB_PROVIDER`, `PAYMENT_PROVIDER` e `MERCADOPAGO_*` ainda não são lidos.
 - O `RabbitMqEmailQueuePublisher` fica em `@veridit/messaging` e é selecionado por `QUEUE_PROVIDER=rabbitmq` em Créditos e Contas; com `memory`, as mensagens não são entregues.
 - O gateway ainda não faz proxy das rotas de `credits`; o Serviço de Créditos confia no `X-User-Id` e não valida JWT. O frontend também não consome esses endpoints (páginas de créditos são estáticas).
 - O webhook de pagamento do Créditos não valida assinatura; a confirmação é idempotente por `providerReference`, mas o gateway in-memory é quem gera `externalId` para testes. O `ConfirmPaymentService` credita o saldo e publica a mensagem de e-mail.
 - O scheduler de expiração de reservas roda a cada 5 minutos (`@nestjs/schedule`) e usa `RESERVATION_TTL_MINUTES` do `.env` local de `apps/credits` (padrão 30). `CREDITS_SERVICE_PORT` fica no `.env` da raiz porque outros serviços também a leem.
 - O Serviço de Créditos segue o padrão ESM do monorepo: imports relativos com `.js`, build via `pnpm --filter credits build` (`nest build`), e `start:prod` com `--env-file-if-exists=.env` para tolerar a ausência do `.env` local.
-- O Serviço de Notificações está **implementado no consumo**: Contas (com `MAIL_PROVIDER=queue`) e Créditos publicam na fila; a Captura ainda não. O `MockMessageConsumer` só entrega mensagens dentro do processo (método `deliver`, usado em testes); o `RabbitMQConsumer` depende de broker real.
-- O `RabbitMQConsumer` declara exchange `topic` durável, fila durável e binding, com `prefetch(1)`, `ack` no sucesso e `nack(msg, false, false)` no erro. Não há DLQ, retry com backoff, idempotência por `messageId` nem reconexão automática.
+- O Serviço de Notificações implementa **consumo e envio**: Contas (com `MAIL_PROVIDER=queue`) e Créditos publicam na fila; a Captura ainda não. O `MockMessageConsumer` só entrega mensagens dentro do processo (método `deliver`, usado em testes); o `RabbitMQConsumer` depende de broker real.
+- O `RabbitMQConsumer` declara exchange `topic` durável, fila durável e binding, com `prefetch` configurável, `ack` no sucesso e `nack(msg, false, false)` no erro, enviando a mensagem para a DLQ. Não há retry com backoff, idempotência por `messageId`, reprocessamento automático da DLQ nem reconexão automática.
 - O campo `content` da mensagem é **HTML confiável** e é inserido no layout sem escape. Os produtores devem escapar dados de usuário; os builders e o `parseMessage` ficam em `packages/contracts`.
 - Créditos e Contas publicam o contrato `Message` (`{ name, email, subject, content }`) usando os builders de `@veridit/contracts`.
 - O teste de integração do Serviço de Notificações usa o `maildev` em processo (`servers.storage.getAll()`), sem Docker nem porta web. A porta SMTP é `1025` por padrão e configurável por `MAILDEV_SMTP_PORT`; o teste só roda em `pnpm --filter notifications test:integration`.

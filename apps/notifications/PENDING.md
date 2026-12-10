@@ -1,16 +1,12 @@
 # Pendências — Serviço de Notificações
 
-Esta fase entrega **somente o consumo e o envio** de e-mails. As integrações abaixo estão fora do escopo atual e são necessárias para o serviço operar de ponta a ponta em produção.
+Esta fase entrega **consumo e envio** de e-mails, com Créditos e Contas já publicando na fila. As integrações abaixo continuam fora do escopo e são necessárias para operar de ponta a ponta em produção.
 
-## 1. Produtores reais
+## 1. Captura como produtora futura
 
-Nenhum serviço publica na fila de notificações nesta fase.
-
-- **Créditos** (`apps/credits`): já possui a porta `EmailQueuePublisher` e publica `email.requested`, mas o módulo registra o `InMemoryEmailQueuePublisher`. O formato atual (`EmailRequestMessage`) é `{ type, userId, purchaseId, ... }`, diferente do contrato `Message` (`{ name, email, subject, content }`). É preciso alinhar o payload e trocar para o publisher RabbitMQ.
-- **Contas** (`apps/accounts`): o reset de senha envia e-mail diretamente pelo `BrevoPasswordResetNotifier`/`ConsolePasswordResetNotifier`. Deve passar a publicar na fila e delegar o envio a este serviço.
 - **Captura** (`apps/capture`): ainda não implementada; deverá publicar os e-mails de conclusão/falha de captura.
-
-Enquanto isso, o `MockMessageConsumer` só entrega mensagens dentro do próprio processo (via `deliver`) e o `RabbitMQConsumer` não tem nada para consumir. O único produtor executável nesta fase é o smoke [`scripts/rabbitmq-smoke.mjs`](../../scripts/rabbitmq-smoke.mjs).
+- Créditos (confirmação de compra) e Contas (reset de senha com `MAIL_PROVIDER=queue`) já publicam o contrato `Message` via `@veridit/contracts` + `@veridit/messaging`.
+- O smoke [`scripts/rabbitmq-smoke.mjs`](../../scripts/rabbitmq-smoke.mjs) continua disponível para validar publish → fila → consumer sem depender dos apps.
 
 ## 2. Broker RabbitMQ
 
@@ -18,7 +14,6 @@ Enquanto isso, o `MockMessageConsumer` só entrega mensagens dentro do próprio 
 - Para demonstração/desenvolvimento, use o plano free do CloudAMQP ou um RabbitMQ local. Passo a passo em [`infrastructure/rabbitmq/README.md`](../../infrastructure/rabbitmq/README.md).
 - O smoke `scripts/rabbitmq-smoke.mjs` valida publish → fila → consumer; `--invalid` publica um payload incompleto para exercitar a DLQ.
 - Se a fila `notifications.email` já existir no broker sem os argumentos de DLX, apague-a uma vez antes do primeiro boot (`PRECONDITION_FAILED`).
-- O publisher RabbitMQ do Créditos continua com nomes inconsistentes (`veridit.notifications.js`/`email.requested.js`) e payload diferente; a migração fica para a etapa do producer.
 
 ## 3. Resiliência da fila
 
@@ -42,5 +37,4 @@ Enquanto isso, o `MockMessageConsumer` só entrega mensagens dentro do próprio 
 ## 6. Contrato compartilhado
 
 - O contrato `Message`, a validação (`parseMessage`/`InvalidMessageError`) e os builders de e-mail vivem em `@veridit/contracts`. Configuração de fila, topologia e publishers ficam em `@veridit/messaging`; o Serviço de Notificações consome ambos via `workspace:*`.
-- Ainda falta migrar o `EmailRequestMessage` do Créditos para o contrato `Message` e o envio direto do Contas para a fila.
 - `EmailMessage` (saída do renderer, com `html`) continua local em `apps/notifications`.

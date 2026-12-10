@@ -140,15 +140,26 @@ classDiagram
         +externalId: string
     }
 
-    class EmailRequestMessage {
+    class Message {
         <<type>>
-        +id: string
-        +type: PURCHASE_CONFIRMED
-        +userId: string
-        +purchaseId: string
-        +packageName: string
-        +creditAmount: number
-        +createdAt: string
+        +name: string
+        +email: string
+        +subject: string
+        +content: string
+    }
+
+    class buildPurchaseConfirmationMessage {
+        <<function>>
+        +buildPurchaseConfirmationMessage(input) Message
+    }
+
+    class CreditsModule {
+        +emailQueuePublisher: EmailQueuePublisher
+        +emailQueueLifecycle: EmailQueueLifecycle
+    }
+
+    class EmailQueueLifecycle {
+        +onApplicationShutdown() void
     }
 
     class CreditPackageRepository {
@@ -188,6 +199,7 @@ classDiagram
     class EmailQueuePublisher {
         <<abstract>>
         +publish(message) void
+        +close() void
     }
 
     class InMemoryCreditPackageRepository {
@@ -219,16 +231,6 @@ classDiagram
         +save(reservation) CreditReservation
         +findById(id) CreditReservation
         +findExpired(now) CreditReservation
-    }
-
-    class InMemoryEmailQueuePublisher {
-        +messages: EmailRequestMessage
-        +publish(message) void
-        +clear() void
-    }
-
-    class RabbitMqEmailQueuePublisher {
-        +publish(message) void
     }
 
     class BillingDataDto {
@@ -323,7 +325,11 @@ classDiagram
     ConfirmPaymentService --> CreditPackageRepository : busca pacote
     ConfirmPaymentService --> CreditBalanceRepository : credita saldo
     ConfirmPaymentService --> EmailQueuePublisher : publica confirmação
+    ConfirmPaymentService ..> buildPurchaseConfirmationMessage : monta mensagem
     ConfirmPaymentService ..> PurchaseNotFound : lança
+
+    CreditsModule --> EmailQueuePublisher : seleciona por QUEUE_PROVIDER
+    CreditsModule --> EmailQueueLifecycle : encerra conexão
 
     ListPackagesService --> CreditPackageRepository
     GetBalanceService --> CreditBalanceRepository
@@ -336,7 +342,7 @@ classDiagram
 
     PaymentGateway ..> PixPaymentResult : devolve
     PaymentGateway ..> MercadoPagoResult : devolve
-    EmailQueuePublisher ..> EmailRequestMessage : publica
+    EmailQueuePublisher ..> Message : publica
 
     CreditsController ..> CreatePurchaseInputDto : recebe
     CreditsController ..> CreatePurchaseResponseDto : devolve
@@ -355,8 +361,6 @@ classDiagram
     InMemoryPaymentGateway ..|> PaymentGateway : implementa
     InMemoryCreditBalanceRepository ..|> CreditBalanceRepository : implementa
     InMemoryCreditReservationRepository ..|> CreditReservationRepository : implementa
-    InMemoryEmailQueuePublisher ..|> EmailQueuePublisher : implementa
-    RabbitMqEmailQueuePublisher ..|> EmailQueuePublisher : implementa
 
     CreditsExceptionFilter ..> PackageNotFound : mapeia para 404
     CreditsExceptionFilter ..> PurchaseNotFound : mapeia para 404
@@ -366,10 +370,12 @@ classDiagram
 ## Observações
 
 1. **REQ 05** é implementado por `CreatePurchaseService`: ele busca o `CreditPackage`, cria a `Purchase` com status `PENDING`, inicia a cobrança na porta `PaymentGateway` conforme o `paymentProvider` e persiste o `providerReference` retornado pelo provedor.
-2. **REQ 06** é implementado pelo webhook `POST /credits/webhooks/payment`, que chama `ConfirmPaymentService`: localiza a compra por `providerReference`, credita o saldo do usuário, marca a compra como `PAID` e publica a mensagem `PURCHASE_CONFIRMED` na fila de e-mail.
+2. **REQ 06** é implementado pelo webhook `POST /credits/webhooks/payment`, que chama `ConfirmPaymentService`: localiza a compra por `providerReference`, credita o saldo do usuário, marca a compra como `PAID`, persiste compra e saldo e, por fim, publica uma `Message` montada por `buildPurchaseConfirmationMessage` (de `@veridit/contracts`) via `EmailQueuePublisher` (de `@veridit/messaging`).
 3. O Pix devolve `qrCode`, `pixKey` e `externalId`; o Mercado Pago devolve `checkoutUrl` e `externalId`. O adaptador atual é `InMemoryPaymentGateway`; a integração real com o Mercado Pago está prevista na Task 15.
 4. A confirmação é idempotente: `Purchase.isPaid()` evita creditar novamente o saldo em chamadas duplicadas do webhook.
 5. A persistência atual é em memória (`InMemory*Repository`). A migração para Prisma + PostgreSQL está prevista na Task 14.
-6. O `EmailQueuePublisher` possui duas implementações: `InMemoryEmailQueuePublisher` (padrão/testes) e `RabbitMqEmailQueuePublisher` (produção, exchange `veridit.notifications`).
+6. O `EmailQueuePublisher` e a `Message` vêm de `@veridit/messaging` e `@veridit/contracts`. O `CreditsModule` escolhe a implementação por `QUEUE_PROVIDER`: `memory` (dev/testes, não entrega) ou `rabbitmq` (broker real, exchange `veridit.notifications`). A topologia é declarada pelo publisher.
 7. O webhook não exige `X-User-Id`; a validação da assinatura do provedor ainda não está implementada e faz parte da Task 15.
 8. O `CreditsExceptionFilter` converte erros de domínio em respostas HTTP: `PackageNotFound`/`PurchaseNotFound` em `404` e `InvalidBillingData` em `422`.
+9. A falha ao publicar o e-mail é capturada e registrada como `warn`; o pagamento já foi confirmado e o webhook continua respondendo `200`.
+10. Retry com backoff e idempotência de entrega ficam para a Etapa E. A entrega atual é best-effort.

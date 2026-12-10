@@ -95,6 +95,24 @@ classDiagram
         +send(message) void
     }
 
+    class EmailQueuePublisher {
+        <<abstract>>
+        +publish(message) void
+        +close() void
+    }
+
+    class CreditsProducer {
+        +publishPurchaseConfirmation() void
+    }
+
+    class AccountsProducer {
+        +publishPasswordReset() void
+    }
+
+    class CaptureProducer {
+        <<futuro>>
+    }
+
     class NotificationsConfig {
         <<type>>
         +queue: EmailQueueConfig
@@ -180,6 +198,14 @@ classDiagram
     NotificationsConfig --> EmailQueueConfig
     NotificationsConfig --> MailConfig
     EmailQueueConfig --> QueueProvider
+
+    CreditsProducer --> EmailQueuePublisher : publica compra
+    AccountsProducer --> EmailQueuePublisher : publica reset
+    CaptureProducer -.-> EmailQueuePublisher : futuro
+    EmailQueuePublisher ..> Message : publica
+    CreditsProducer ..> Message
+    AccountsProducer ..> Message
+    MessageConsumer ..> EmailQueuePublisher : mesmo contrato da fila
 ```
 
 ## Observações
@@ -191,4 +217,4 @@ classDiagram
 5. O `MockMessageConsumer` expõe `deliver` apenas para desenvolvimento e testes; ele não é parte do contrato `MessageConsumer`.
 6. `content` é HTML confiável: o `HtmlEmailRenderer` insere o conteúdo sem escape e escapa apenas `name`, `email` e `subject` no layout.
 7. Os tipos `Message`, `parseMessage` e `InvalidMessageError` vêm de `@veridit/contracts`; a configuração da fila, a topologia e os publishers vêm de `@veridit/messaging`. O Serviço de Notificações consome esses pacotes via `workspace:*`.
-8. Ainda não há produtores publicando na fila, retry com backoff, idempotência nem reconexão automática. A DLQ existe, mas não há reprocessamento automático. Ver `apps/notifications/PENDING.md`.
+8. Os produtores atuais são Créditos (confirmação de compra) e Contas (reset de senha com `MAIL_PROVIDER=queue`); a Captura publicará no futuro. Ambos usam `buildPurchaseConfirmationMessage`/`buildPasswordResetMessage` e `EmailQueuePublisher`. Ainda não há retry com backoff, idempotência nem reconexão automática. A DLQ existe, mas não há reprocessamento automático. Ver `apps/notifications/PENDING.md`.

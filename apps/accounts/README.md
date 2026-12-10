@@ -1,6 +1,6 @@
 # Serviço de Contas (accounts)
 
-Serviço NestJS responsável pelo cadastro de usuários (REQ-01), login com emissão de JWT (REQ-03) e API de recuperação de senha (REQ-02). A validação do token, o logout e a revogação do `jti` ficam no API Gateway (ADR-0007). As rotas de recuperação ainda não têm proxy no gateway nem páginas no frontend.
+Serviço NestJS responsável pelo cadastro de usuários (REQ-01), login com emissão de JWT (REQ-03) e API de recuperação de senha (REQ-02). A validação do token, o logout e a revogação do `jti` ficam no API Gateway (ADR-0007). As páginas `/forgot-password` e `/reset-password` já existem no web; o que falta é o proxy dessas rotas no gateway.
 
 ## Stack e organização
 
@@ -80,7 +80,17 @@ Content-Type: application/json
 
 A resposta é `200` com `{ "message": "Password updated successfully." }`. Token inválido/expirado responde `400` e senha fraca responde `422` com os motivos, sem consumir o token. O token é de uso único, guardado apenas como hash SHA-256 e expira em 1 hora; uma nova solicitação invalida o token anterior.
 
-Com `MAIL_PROVIDER=console`, o link aparece no log da aplicação. Com `MAIL_PROVIDER=brevo`, o serviço envia o e-mail pela API do Brevo. Com `MAIL_PROVIDER=queue`, o serviço publica a mensagem na fila consumida pelo Serviço de Notificações (ADR-0012), que monta o HTML e entrega por SMTP. Nos três casos a falha de envio não altera a resposta `202` genérica.
+A recuperação de senha tem três caminhos, escolhidos por `MAIL_PROVIDER`:
+
+| Provedor  | Quando usar                                         | O que faz                                                                  |
+| --------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
+| `console` | Desenvolvimento local sem SMTP                      | Registra o link no log; proibido em produção.                              |
+| `brevo`   | Envio direto pela API do Brevo                      | Envia o e-mail sem passar pela fila; exige credenciais do Brevo.           |
+| `queue`   | Integração com o Serviço de Notificações (ADR-0012) | Publica uma `Message` na fila; o Notifications renderiza e envia por SMTP. |
+
+Com `MAIL_PROVIDER=queue`, o `QueuePasswordResetNotifier` monta a mensagem com `buildPasswordResetMessage` (`@veridit/contracts`) e publica via `EmailQueuePublisher` (`@veridit/messaging`). O envio é assíncrono: o Contas não conhece SMTP nem o provedor de e-mail. Nos três casos a falha de envio não altera a resposta `202` genérica, e a fila não bloqueia o `202`.
+
+O link aponta para `PASSWORD_RESET_URL` (padrão `http://localhost:3000/reset-password`). A página existe no web; falta apenas o proxy no gateway.
 
 ## Tipos de conta
 
@@ -123,6 +133,8 @@ pnpm --filter accounts lint
 pnpm --filter accounts build
 ```
 
+Os testes unitários cobrem a configuração de e-mail e o `QueuePasswordResetNotifier`; o e2e cobre o fluxo de reset, incluindo `MAIL_PROVIDER=queue` com publisher em memória e falha de publicação neutra.
+
 ## Dívidas conhecidas
 
 - Persistência mockada em `database/seed.json`, carregada em memória; contas criadas em runtime são perdidas ao reiniciar.
@@ -132,7 +144,7 @@ pnpm --filter accounts build
 - Tokens de reset ficam em memória: são perdidos no restart e não são compartilhados entre instâncias.
 - JWTs emitidos antes da troca de senha continuam válidos até expirarem (20 min por padrão).
 - Não há rate limiting em `/auth/forgot-password` nem em `/auth/reset-password`.
-- O link de reset aponta para `/reset-password` no web, página que ainda não existe; gateway e frontend ainda não integram essas rotas.
+- O link de reset aponta para `/reset-password`; a página existe no web, mas o gateway ainda não faz proxy de `/auth/forgot-password` nem de `/auth/reset-password`.
 - `AccountResponseDto` expõe `createAt` (grafia com typo) por compatibilidade com o frontend; a correção fica para a etapa de integração web.
 
 O backlog completo de dívidas, prioridades e próximos passos está em [`PENDING.md`](./PENDING.md).

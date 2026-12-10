@@ -40,11 +40,11 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 ### 5. Integração da recuperação de senha com gateway e frontend
 
-**Situação atual:** `POST /auth/forgot-password` e `POST /auth/reset-password` existem apenas no Serviço de Contas (`localhost:3001`). O gateway não faz proxy dessas rotas e o web não possui páginas `/forgot-password` nem `/reset-password`.
+**Situação atual:** `POST /auth/forgot-password` e `POST /auth/reset-password` existem apenas no Serviço de Contas (`localhost:3001`). O gateway não faz proxy dessas rotas. As páginas `/forgot-password` e `/reset-password` já existem no web.
 
-**Impacto:** o fluxo não é utilizável pelo produto pela interface atual, e o link de reset aponta para uma página que ainda não existe.
+**Impacto:** o fluxo não é utilizável pelo produto pela interface atual.
 
-**Próximo passo:** adicionar o proxy no gateway, criar as páginas no web e alinhar o contrato de resposta. As rotas são públicas, então não devem exigir `AuthGuard`.
+**Próximo passo:** adicionar o proxy no gateway e alinhar o contrato de resposta. As rotas são públicas, então não devem exigir `AuthGuard`.
 
 ### 6. Validação externa de e-mail e CPF
 
@@ -54,13 +54,13 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 **Próximo passo:** integrar validação de CPF e um fluxo de verificação de e-mail (token de ativação) antes de considerar a conta plenamente verificada.
 
-### 7. Envio de e-mails pelo Serviço de Notificações
+### 7. Operação da fila de e-mail em produção
 
-**Situação atual:** o próprio Contas envia o e-mail via `BrevoPasswordResetNotifier` ou registra o link no log com `ConsolePasswordResetNotifier`. A falha de envio é engolida para não revelar a existência do e-mail.
+**Situação atual:** o caminho `MAIL_PROVIDER=queue` já está implementado: o `QueuePasswordResetNotifier` publica via `EmailQueuePublisher` e o Serviço de Notificações entrega por SMTP. A falha de publicação continua neutra para o cliente.
 
-**Impacto:** o envio síncrono pode aumentar a latência do `forgot-password` e acopla o Contas a um provedor específico. A solução ideal da ADR-0012 é uma fila consumida pelo Serviço de Notificações.
+**Impacto:** sem broker provisionado (`RABBITMQ_URL` + `QUEUE_PROVIDER=rabbitmq`), a fila fica em memória e não entrega. A publicação também é best-effort: não há retry/idempotência.
 
-**Próximo passo:** publicar uma tarefa de envio (fila/outbox) e deixar o Contas apenas com a porta `PasswordResetNotifier`, sem conhecer o provedor.
+**Próximo passo:** provisionar RabbitMQ, configurar as variáveis e tratar retry/backoff e idempotência na Etapa E. Avaliar outbox para não perder a mensagem após o commit.
 
 ## Prioridade média
 
@@ -134,7 +134,7 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 **Situação atual:** o fluxo de reset não tem contrato compartilhado com o gateway nem com o frontend.
 
-**Próximo passo:** depois de criar o proxy e as páginas, adicionar testes de contrato para os formatos de requisição e resposta de `forgot-password` e `reset-password`.
+**Próximo passo:** depois de criar o proxy no gateway, adicionar testes de contrato para os formatos de requisição e resposta de `forgot-password` e `reset-password`.
 
 ## Dívidas aceitas e itens fora de escopo
 
@@ -142,19 +142,19 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 - Tokens de reset em memória — dívida aceita nesta entrega.
 - `ConsolePasswordResetNotifier` disponível apenas fora de produção; `BrevoPasswordResetNotifier` acessa o provedor diretamente, sem fila.
 - Ausência de rate limiting em cadastro, login e recuperação de senha.
-- Ausência de proxy no gateway e de páginas de recuperação no frontend.
+- Ausência de proxy no gateway para as rotas de recuperação de senha (as páginas do web existem).
 - Ausência de validação externa de e-mail/CPF e de verificação de posse do e-mail.
 - JWTs antigos continuam válidos após a troca de senha até expirarem.
 - `AccountResponseDto` expõe `createAt` (grafia com typo) por compatibilidade com o frontend.
 - Conta de demonstração `joao@example.com` / `000000` mantida como fixture do seed.
 - Tipo `COMPANY` previsto para depois (D1); somente `COMMON` e `LAWYER` estão implementados.
-- Migrations, banco PostgreSQL, fila e infraestrutura real — previstos nas ADRs, fora desta entrega.
+- Migrations, banco PostgreSQL e broker RabbitMQ real — previstos nas ADRs, fora desta entrega.
 
 ## Fora do Contas, mas impacta o fluxo
 
 - O gateway ainda não faz proxy de `POST /auth/forgot-password` e `POST /auth/reset-password`.
-- O frontend ainda não possui as páginas `/forgot-password` e `/reset-password`; o link enviado por e-mail aponta para uma rota inexistente.
-- O Serviço de Notificações e a fila da ADR-0012 não existem; o envio de e-mail está dentro do Contas.
+- O frontend já possui as páginas `/forgot-password` e `/reset-password`; falta apenas o proxy no gateway.
+- O Serviço de Notificações e a fila da ADR-0012 existem; o caminho `queue` depende de broker real para entrega fora de dev/testes.
 - A revogação de JWTs após a troca de senha depende de coordenação com o API Gateway (ADR-0007).
 - As credenciais `BREVO_API_KEY`, `MAIL_FROM_EMAIL` e `MAIL_FROM_NAME` precisam ser provisionadas no ambiente de produção.
 
@@ -176,6 +176,6 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 1. Persistência real de contas e dos tokens de reset, com consumo atômico.
 2. Rate limiting e revogação de JWTs após troca de senha.
-3. Proxy no gateway, páginas no web e verificação externa de e-mail/CPF.
+3. Proxy no gateway e verificação externa de e-mail/CPF (as páginas do web já existem).
 4. Retry/backoff e idempotência do envio por fila, além de observabilidade.
 5. Health check, CORS múltiplo, OpenAPI e lacunas de teste.
