@@ -1,8 +1,66 @@
 import { Module } from '@nestjs/common';
-import { CAPTURE_CONFIG, loadCaptureConfig } from './infra/config/capture.config.js';
+import {
+  ArtifactHasher,
+  HmacManifestSigner,
+  ManifestSigner,
+  Sha256ArtifactHasher,
+  SystemTimestampProvider,
+  TimestampProvider,
+} from '@veridit/integrity';
+import { CompleteCaptureService } from './application/complete-capture.service.js';
+import { GetCaptureService } from './application/get-capture.service.js';
+import { InterruptCaptureService } from './application/interrupt-capture.service.js';
+import { StartCaptureService } from './application/start-capture.service.js';
+import { CaptureEngine } from './domain/ports/capture-engine.js';
+import { ArtifactStorage } from './domain/ports/artifact-storage.js';
+import { CaptureRepository } from './domain/ports/capture.repository.js';
+import { CaptureSettings } from './domain/ports/capture-settings.js';
+import { CreditsGateway } from './domain/ports/credits.gateway.js';
+import { IdGenerator } from './domain/ports/id-generator.js';
+import { RecordStore } from './domain/ports/record-store.js';
+import {
+  CAPTURE_CONFIG,
+  loadCaptureConfig,
+  type CaptureConfig,
+} from './infra/config/capture.config.js';
+import { CaptureController } from './infra/controllers/capture.controller.js';
+import { FakeCaptureEngine } from './infra/engine/fake-capture.engine.js';
+import { InMemoryCreditsGateway } from './infra/gateways/in-memory-credits.gateway.js';
+import { RandomUuidIdGenerator } from './infra/ids/random-uuid-id-generator.js';
+import { InMemoryRecordStore } from './infra/records/in-memory-record-store.js';
+import { JsonCaptureRepository } from './infra/repositories/json-capture.repository.js';
+import { InMemoryArtifactStorage } from './infra/storage/in-memory-artifact-storage.js';
 
 @Module({
-  providers: [{ provide: CAPTURE_CONFIG, useFactory: () => loadCaptureConfig() }],
-  exports: [CAPTURE_CONFIG],
+  controllers: [CaptureController],
+  providers: [
+    { provide: CAPTURE_CONFIG, useFactory: () => loadCaptureConfig() },
+    {
+      provide: CaptureSettings,
+      useFactory: (config: CaptureConfig) => ({ allowPrivateUrls: config.allowPrivateUrls }),
+      inject: [CAPTURE_CONFIG],
+    },
+    { provide: IdGenerator, useClass: RandomUuidIdGenerator },
+    {
+      provide: CaptureRepository,
+      useFactory: (config: CaptureConfig) => new JsonCaptureRepository(config.captureDbPath),
+      inject: [CAPTURE_CONFIG],
+    },
+    { provide: CaptureEngine, useClass: FakeCaptureEngine },
+    { provide: ArtifactStorage, useClass: InMemoryArtifactStorage },
+    { provide: CreditsGateway, useClass: InMemoryCreditsGateway },
+    { provide: RecordStore, useClass: InMemoryRecordStore },
+    {
+      provide: ManifestSigner,
+      useFactory: (config: CaptureConfig) => new HmacManifestSigner(config.integritySecret),
+      inject: [CAPTURE_CONFIG],
+    },
+    { provide: ArtifactHasher, useClass: Sha256ArtifactHasher },
+    { provide: TimestampProvider, useClass: SystemTimestampProvider },
+    InterruptCaptureService,
+    CompleteCaptureService,
+    StartCaptureService,
+    GetCaptureService,
+  ],
 })
 export class CaptureModule {}
