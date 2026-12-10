@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import {
+  FilesystemEmailQueuePublisher,
   InMemoryEmailQueuePublisher,
   RabbitMqEmailQueuePublisher,
   loadEmailQueueConfig,
@@ -29,6 +30,14 @@ describe('createEmailQueuePublisher', () => {
     const publisher = createEmailQueuePublisher(config, createLogger());
 
     expect(publisher).toBeInstanceOf(RabbitMqEmailQueuePublisher);
+  });
+
+  it('cria o publisher de filesystem quando o provider é filesystem', () => {
+    const config = loadEmailQueueConfig({ QUEUE_PROVIDER: 'filesystem' });
+
+    const publisher = createEmailQueuePublisher(config, createLogger());
+
+    expect(publisher).toBeInstanceOf(FilesystemEmailQueuePublisher);
   });
 
   it('usa memory como padrão quando QUEUE_PROVIDER não está definido', () => {

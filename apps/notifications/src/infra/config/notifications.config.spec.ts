@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { loadNotificationsConfig, NotificationsConfig } from './notifications.config.js';
 
 function env(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
@@ -82,6 +83,20 @@ describe('loadNotificationsConfig', () => {
     expect(() => loadNotificationsConfig(env({ QUEUE_PROVIDER: 'rabbitmq' }))).toThrow(
       'RABBITMQ_URL é obrigatória',
     );
+  });
+
+  it('aceita filesystem com spool e intervalo próprios', () => {
+    const config = loadNotificationsConfig(
+      env({
+        QUEUE_PROVIDER: 'filesystem',
+        QUEUE_DIRECTORY: 'spool',
+        QUEUE_POLL_INTERVAL_MS: '250',
+      }),
+    );
+
+    expect(config.queue.provider).toBe('filesystem');
+    expect(config.queue.spoolDirectory).toBe(resolve('spool'));
+    expect(config.queue.pollIntervalMs).toBe(250);
   });
 
   it('exige SMTP_USER e SMTP_PASS em produção', () => {

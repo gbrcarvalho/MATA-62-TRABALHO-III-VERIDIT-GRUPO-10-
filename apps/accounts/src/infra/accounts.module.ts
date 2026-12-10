@@ -1,13 +1,10 @@
-import { Logger, Module, ValidationPipe, type Provider } from '@nestjs/common';
+import { Module, ValidationPipe, type Provider } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import {
   EmailQueuePublisher,
-  InMemoryEmailQueuePublisher,
-  RabbitMqEmailQueuePublisher,
   loadEmailQueueConfig,
   type EmailQueueConfig,
-  type EmailQueueLogger,
 } from '@veridit/messaging';
 import { CreateAccountService } from '../application/create-account.service.js';
 import { LoginService } from '../application/login.service.js';
@@ -31,6 +28,7 @@ import { BrevoPasswordResetNotifier } from './password-reset/brevo-password-rese
 import { ConsolePasswordResetNotifier } from './password-reset/console-password-reset-notifier.service.js';
 import { CryptoPasswordResetTokenGenerator } from './password-reset/crypto-password-reset-token-generator.service.js';
 import { EmailQueueLifecycle } from './password-reset/email-queue.lifecycle.js';
+import { createEmailQueuePublisher } from './password-reset/email-queue.provider.js';
 import { InMemoryPasswordResetTokenRepository } from './password-reset/in-memory-password-reset-token.repository.js';
 import { MAIL_CONFIG, loadMailConfig } from './password-reset/mail.config.js';
 import { PasswordResetController } from './password-reset/password-reset.controller.js';
@@ -92,21 +90,4 @@ function buildEmailQueueProviders(config: EmailQueueConfig): Provider[] {
     },
     EmailQueueLifecycle,
   ];
-}
-
-function createEmailQueuePublisher(config: EmailQueueConfig): EmailQueuePublisher {
-  const logger = createEmailQueueLogger();
-
-  return config.provider === 'rabbitmq'
-    ? new RabbitMqEmailQueuePublisher(config, { logger })
-    : new InMemoryEmailQueuePublisher(logger);
-}
-
-function createEmailQueueLogger(): EmailQueueLogger {
-  const logger = new Logger('EmailQueue');
-
-  return {
-    warn: (message) => logger.warn(message),
-    error: (message) => logger.error(message),
-  };
 }
