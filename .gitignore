@@ -126,6 +126,11 @@ $RECYCLE.BIN/
 *.heapprofile
 *.cpuprofile
 
+# Registros compartilhados gerados em runtime (Captura escreve, Registros lê)
+apps/records/database/records.json
+apps/records/database/records.json.tmp-*
+apps/capture/database/captures.json.tmp-*
+
 # Arquivos locais do projeto
 .local/
 .local-*/
