@@ -29,7 +29,7 @@ import { InMemoryCreditsGateway } from './infra/gateways/in-memory-credits.gatew
 import { RandomUuidIdGenerator } from './infra/ids/random-uuid-id-generator.js';
 import { InMemoryRecordStore } from './infra/records/in-memory-record-store.js';
 import { JsonCaptureRepository } from './infra/repositories/json-capture.repository.js';
-import { InMemoryArtifactStorage } from './infra/storage/in-memory-artifact-storage.js';
+import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-artifact-storage.js';
 
 @Module({
   controllers: [CaptureController],
@@ -47,7 +47,11 @@ import { InMemoryArtifactStorage } from './infra/storage/in-memory-artifact-stor
       inject: [CAPTURE_CONFIG],
     },
     { provide: CaptureEngine, useClass: FakeCaptureEngine },
-    { provide: ArtifactStorage, useClass: InMemoryArtifactStorage },
+    {
+      provide: ArtifactStorage,
+      useFactory: (config: CaptureConfig) => new LocalImmutableArtifactStorage(config.storageDir),
+      inject: [CAPTURE_CONFIG],
+    },
     { provide: CreditsGateway, useClass: InMemoryCreditsGateway },
     { provide: RecordStore, useClass: InMemoryRecordStore },
     {

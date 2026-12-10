@@ -31,6 +31,7 @@ describe('POST /captures (e2e) — REQ-08 / REQ-11a', () => {
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), 'capture-e2e-'));
     process.env.CAPTURE_DB_PATH = join(directory, 'captures.json');
+    process.env.CAPTURE_STORAGE_DIR = join(directory, 'storage');
     process.env.INTEGRITY_SIGNING_SECRET = SECRET;
 
     credits = new InMemoryCreditsGateway();
@@ -54,6 +55,7 @@ describe('POST /captures (e2e) — REQ-08 / REQ-11a', () => {
     await app.close();
     await rm(directory, { recursive: true, force: true });
     delete process.env.CAPTURE_DB_PATH;
+    delete process.env.CAPTURE_STORAGE_DIR;
     delete process.env.INTEGRITY_SIGNING_SECRET;
   });
 

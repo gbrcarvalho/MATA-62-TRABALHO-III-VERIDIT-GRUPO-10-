@@ -10,6 +10,7 @@ import {
   UnauthorizedException,
   UseFilters,
 } from '@nestjs/common';
+import { CompleteCaptureService } from '../../application/complete-capture.service.js';
 import { GetCaptureService } from '../../application/get-capture.service.js';
 import { StartCaptureService } from '../../application/start-capture.service.js';
 import { CaptureExceptionFilter } from '../filters/capture-exception.filter.js';
@@ -24,6 +25,7 @@ export class CaptureController {
   constructor(
     private readonly startCapture: StartCaptureService,
     private readonly getCapture: GetCaptureService,
+    private readonly completeCapture: CompleteCaptureService,
   ) {}
 
   @Post()
@@ -51,6 +53,17 @@ export class CaptureController {
     @Param('id') id: string,
   ): Promise<CaptureResponseDto> {
     const capture = await this.getCapture.execute(readUserId(userId), id);
+
+    return toCaptureResponse(capture);
+  }
+
+  @Post(':id/complete')
+  @HttpCode(HttpStatus.OK)
+  async complete(
+    @Headers('x-user-id') userId: string | undefined,
+    @Param('id') id: string,
+  ): Promise<CaptureResponseDto> {
+    const capture = await this.completeCapture.execute(readUserId(userId), id);
 
     return toCaptureResponse(capture);
   }
