@@ -5,6 +5,5 @@ export default defineConfig({
     globals: true,
     include: ['src/**/*.spec.ts'],
     exclude: ['node_modules/**', 'dist/**'],
-    passWithNoTests: true,
   },
 });
