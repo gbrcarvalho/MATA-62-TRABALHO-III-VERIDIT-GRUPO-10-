@@ -64,6 +64,51 @@ describe('API Gateway (e2e)', () => {
     expect(destiny.isDone()).toBe(true);
   });
 
+  it('POST /auth/forgot-password proxies to accounts and returns 202', async () => {
+    const body = { email: 'joao@example.com' };
+    const destiny = nock(accountsUrl)
+      .post('/auth/forgot-password', body)
+      .reply(202, { message: 'Se o e-mail existir, enviaremos as instruções.' });
+
+    const res = await request(app.getHttpServer())
+      .post('/auth/forgot-password')
+      .send(body)
+      .expect(202);
+
+    expect(res.body).toEqual({ message: 'Se o e-mail existir, enviaremos as instruções.' });
+    expect(destiny.isDone()).toBe(true);
+  });
+
+  it('POST /auth/reset-password proxies to accounts and returns 200', async () => {
+    const body = { token: 'reset-token', password: 'Nova-senha1!' };
+    const destiny = nock(accountsUrl)
+      .post('/auth/reset-password', body)
+      .reply(200, { message: 'Senha alterada.' });
+
+    await request(app.getHttpServer()).post('/auth/reset-password').send(body).expect(200);
+
+    expect(destiny.isDone()).toBe(true);
+  });
+
+  it('POST /auth/reset-password preserves the accounts error status', async () => {
+    const body = { token: 'expired-token', password: 'Nova-senha1!' };
+    nock(accountsUrl).post('/auth/reset-password', body).reply(400, { message: 'Token inválido' });
+
+    const res = await request(app.getHttpServer())
+      .post('/auth/reset-password')
+      .send(body)
+      .expect(400);
+
+    expect(res.body.message).toBe('Token inválido');
+  });
+
+  it('POST /auth/reset-password preserves the weak password error status', async () => {
+    const body = { token: 'reset-token', password: 'fraca' };
+    nock(accountsUrl).post('/auth/reset-password', body).reply(422, { message: ['senha fraca'] });
+
+    await request(app.getHttpServer()).post('/auth/reset-password').send(body).expect(422);
+  });
+
   it('POST /auth/logout revokes the token', async () => {
     const token = signToken({ jti: 'logout-token' });
 
