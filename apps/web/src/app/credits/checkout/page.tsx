@@ -8,27 +8,31 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Header } from '@/components/Header';
 
 function CheckoutForm() {
-  const { user, addCredits } = useAuth();
+  const { user, buyCredits } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   
   const creditsToBuy = Number(searchParams.get('credits')) || 10;
   const price = Number(searchParams.get('price')) || 100;
+  const packageId = `p${creditsToBuy}`;
 
   const [paymentMethod, setPaymentMethod] = useState<'pix' | 'mercadopago'>('pix');
   const [isProcessing, setIsProcessing] = useState(false);
 
   if (!user) return null;
 
-  // Simula a finalização do pagamento
-  function handleFinishPayment() {
+   async function handleFinishPayment() {
     setIsProcessing(true);
     
-    // Simula o tempo de resposta da API do Gateway de Pagamento (3 segundos)
-    setTimeout(() => {
-      addCredits(creditsToBuy, price); // Adiciona os créditos no saldo
-      router.push('/dashboard?payment=success'); // Redireciona para o dashboard
-    }, 3000);
+    try {
+      // Passa o ID do pacote (ex: 'p20') para a API
+      await buyCredits(packageId);
+      router.push('/dashboard?payment=success');
+    } catch (error) {
+      alert('Erro ao processar pagamento.');
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
   return (

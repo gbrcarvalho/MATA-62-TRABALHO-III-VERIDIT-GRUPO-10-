@@ -1,12 +1,10 @@
-// apps/web/src/contexts/AuthContext.tsx
 'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import type { Account, LoginResponse, LoginRequest } from '@/types/auth';
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 
-// 👇 Tipagem para as transações de crédito
 export interface CreditTransaction {
   id: string;
   type: 'PURCHASE' | 'CONSUMPTION';
@@ -18,21 +16,20 @@ export interface CreditTransaction {
 interface AuthContextType {
   user: Account | null;
   credits: number;
-  transactions: CreditTransaction[]; // 👈 Novo estado
+  transactions: CreditTransaction[];
   loading: boolean;
   login: (data: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
-  addCredits: (amount: number, price: number) => void; // Adicionado o 'price'
-  deductCredit: () => boolean;
+  buyCredits: (packageId: string) => Promise<void>; // Substitui addCredits
+  deductCredit: () => Promise<boolean>; // Agora é assíncrono (chama a API de reserva/commit)
   updateUser: (data: Partial<Account>) => void;
+  refreshBalance: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
 const TOKEN_KEY = 'token';
 const USER_KEY = 'user';
-const CREDITS_KEY = 'user_credits';
-const TRANSACTIONS_KEY = 'user_transactions'; // 👈 Nova chave
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Account | null>(null);
@@ -41,23 +38,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  useEffect(() => {
+  // Busca o saldo real ao carregar
+     const refreshBalance = useCallback(async () => {
+    try {
+      // O README confirma que a rota é essa
+      const res = await api<any>('/credits/balance');
+      
+      // Tenta ler o saldo de várias formas que o backend possa enviar
+      const currentBalance = res.balance ?? res.amount ?? res.credits ?? 0;
+      setCredits(currentBalance);
+    } catch (err) {
+      console.warn('Não foi possível buscar o saldo real. Usando 0.', err);
+      setCredits(0);
+    }
+  }, []);
+
+useEffect(() => {
     const storedUser = localStorage.getItem(USER_KEY);
-    const storedCredits = localStorage.getItem(CREDITS_KEY);
-    const storedTransactions = localStorage.getItem(TRANSACTIONS_KEY);
-    
     if (storedUser) {
       try {
         setUser(JSON.parse(storedUser));
-        setCredits(storedCredits ? Number(storedCredits) : 5);
-        setTransactions(storedTransactions ? JSON.parse(storedTransactions) : []);
+        refreshBalance();
       } catch {
         localStorage.removeItem(USER_KEY);
         localStorage.removeItem(TOKEN_KEY);
       }
     }
     setLoading(false);
-  }, []);
+  }, [refreshBalance]);
 
   async function login(data: LoginRequest) {
     const res = await api<LoginResponse>('/auth/login', {
@@ -67,22 +75,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     localStorage.setItem(TOKEN_KEY, res.accessToken);
     localStorage.setItem(USER_KEY, JSON.stringify(res.accountResponseDto));
-    localStorage.setItem(CREDITS_KEY, '5');
-    
-    // Se for o primeiro login, cria uma transação de bônus
-    const initialTx: CreditTransaction[] = [{
-      id: Date.now().toString(),
-      type: 'PURCHASE',
-      amount: 5,
-      description: 'Bônus de boas-vindas',
-      date: new Date().toISOString()
-    }];
-    
-    localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(initialTx));
-    setCredits(5);
-    setTransactions(initialTx);
     
     setUser(res.accountResponseDto);
+    await refreshBalance(); // Busca o saldo real do usuário
     router.push('/dashboard');
   }
 
@@ -90,43 +85,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { await api('/auth/logout', { method: 'POST' }); } catch {}
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
-    localStorage.removeItem(CREDITS_KEY);
-    localStorage.removeItem(TRANSACTIONS_KEY);
     setUser(null);
     setCredits(0);
     setTransactions([]);
     router.push('/login');
   }
 
-  // 👇 Nova função de registrar transação
-  function registerTransaction(type: 'PURCHASE' | 'CONSUMPTION', amount: number, description: string) {
-    const newTx: CreditTransaction = {
-      id: Date.now().toString() + Math.random().toString(36).substring(2, 5),
-      type,
-      amount,
-      description,
-      date: new Date().toISOString(),
-    };
-    const updatedTxs = [newTx, ...transactions];
-    setTransactions(updatedTxs);
-    localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(updatedTxs));
+  // Compra de créditos real
+  async function buyCredits(packageId: string) {
+    try {
+      // O backend provavelmente espera o ID do pacote (ex: 'p20')
+      await api('/credits/purchases', {
+        method: 'POST',
+        body: JSON.stringify({ packageId }),
+      });
+      await refreshBalance(); // Atualiza o saldo após a compra
+    } catch (err) {
+      console.error('Erro ao comprar créditos:', err);
+      throw err;
+    }
   }
 
-  // Atualizado para receber o preço
-  function addCredits(amount: number, price: number) {
-    const newTotal = credits + amount;
-    setCredits(newTotal);
-    localStorage.setItem(CREDITS_KEY, String(newTotal));
-    registerTransaction('PURCHASE', amount, `Compra de pacote de créditos (R$ ${price},00)`);
-  }
+  // Consome crédito (usando o fluxo de reserva e commit)
+  async function deductCredit(): Promise<boolean> {
+    try {
+      // 1. Reserva 1 crédito
+      const reservation = await api<{ id: string }>('/credits/reservations', {
+        method: 'POST',
+        body: JSON.stringify({ amount: 1 }),
+      });
 
-  function deductCredit(): boolean {
-    if (credits <= 0) return false;
-    const newTotal = credits - 1;
-    setCredits(newTotal);
-    localStorage.setItem(CREDITS_KEY, String(newTotal));
-    registerTransaction('CONSUMPTION', 1, 'Captura de tela processada');
-    return true;
+      // 2. Commita a reserva (efetiva o débito)
+      await api(`/credits/reservations/${reservation.id}/commit`, {
+        method: 'POST',
+      });
+
+      await refreshBalance(); // Atualiza o saldo na tela
+      return true;
+    } catch (err) {
+      console.error('Erro ao consumir crédito:', err);
+      return false;
+    }
   }
 
   function updateUser(data: Partial<Account>) {
@@ -137,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, credits, transactions, loading, login, logout, addCredits, deductCredit, updateUser }}>
+    <AuthContext.Provider value={{ user, credits, transactions, loading, login, logout, buyCredits, deductCredit, updateUser, refreshBalance }}>
       {children}
     </AuthContext.Provider>
   );
