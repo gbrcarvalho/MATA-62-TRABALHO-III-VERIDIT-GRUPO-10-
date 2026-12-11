@@ -1,4 +1,4 @@
-# Diagrama de sequência — REQ 11a e 11b: Captura de tela e confirmação por e-mail
+# Diagrama de sequência — REQ 11a: Concluir captura de tela
 
 ```mermaid
 sequenceDiagram
@@ -12,7 +12,6 @@ sequenceDiagram
     participant A as ArtifactStorage
     participant RS as RecordStore
     participant CG as CreditsGateway
-    participant Q as EmailQueuePublisher
 
     Cliente->>C: POST /captures (type SCREENSHOT)
     C->>S: execute(input)
@@ -28,9 +27,9 @@ sequenceDiagram
     CP->>RS: save(status 1)
     CP->>CG: commit(userId, reservationId)
     CG-->>CP: ok (ou COMMIT_PENDING)
-    CP->>Q: publish(e-mail de captura de tela concluída)
-    Q-->>CP: ok (ou evento ERROR)
     CP-->>S: Capture COMPLETED
     S-->>C: Capture
     C-->>Cliente: 201 com artefato, manifesto e eventos
 ```
+
+> A etapa de e-mail de confirmação está em [REQ 11b](sequencia-req-11b.md).
