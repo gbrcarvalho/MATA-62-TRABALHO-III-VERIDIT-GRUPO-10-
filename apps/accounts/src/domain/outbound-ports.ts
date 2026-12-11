@@ -7,6 +7,7 @@ import {
 
 export type TokenGenerationData = {
   userId: string;
+  name: string;
   email: string;
   type: UserType;
 };

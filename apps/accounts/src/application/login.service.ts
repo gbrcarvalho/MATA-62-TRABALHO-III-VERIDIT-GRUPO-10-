@@ -36,6 +36,7 @@ export class LoginService {
 
     const token = this.tokenGenerator.generate({
       userId: account.id,
+      name: account.name,
       email: account.email,
       type: account.type,
     });

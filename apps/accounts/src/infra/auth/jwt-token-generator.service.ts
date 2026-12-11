@@ -18,7 +18,7 @@ export class JwtTokenGeneratorService implements TokenGenerator {
 
   generate(data: TokenGenerationData): GeneratedToken {
     const accessToken = this.jwt.sign(
-      { email: data.email, type: data.type },
+      { name: data.name, email: data.email, type: data.type },
       {
         algorithm: 'HS256',
         subject: data.userId,
