@@ -9,8 +9,11 @@ O frontend não é servido por este serviço; o Next.js roda separadamente na po
 - Login e cadastro encaminhados ao Serviço de Contas.
 - Logout com revogação local do `jti`.
 - Validação de JWT HS256 com o mesmo segredo do Serviço de Contas.
+- Proxy de recuperação de senha (`/auth/forgot-password` e `/auth/reset-password`).
 - Proxy autenticado de `GET /records` e `GET /records/:recordId`.
-- Injeção de `X-User-Id` a partir do token.
+- Proxy autenticado das rotas de Créditos e webhook público de pagamento.
+- Proxy autenticado das rotas de Captura.
+- Injeção de `X-User-Id` (e `X-User-Email`/`X-User-Name` na Captura) a partir do token.
 - Descarte de qualquer `X-User-Id` enviado pelo cliente.
 - Repasse de query params da listagem de registros.
 - Mapeamento de erros do upstream para 502, 503 e 504.
@@ -36,14 +39,28 @@ Nas rotas de registros, o gateway injeta `X-User-Id` com o `sub` do token. O Ser
 
 ## Rotas
 
-| Método | Rota                 | Acesso                    | Destino                                         |
-| ------ | -------------------- | ------------------------- | ----------------------------------------------- |
-| `GET`  | `/health`            | Público                   | Resposta local                                  |
-| `POST` | `/auth/login`        | Público                   | Serviço de Contas — `POST /auth/login`          |
-| `POST` | `/accounts`          | Público                   | Serviço de Contas — `POST /accounts`            |
-| `POST` | `/auth/logout`       | Protegido por `AuthGuard` | Revogação local do `jti`                        |
-| `GET`  | `/records`           | Protegido por `AuthGuard` | Serviço de Registros — `GET /records`           |
-| `GET`  | `/records/:recordId` | Protegido por `AuthGuard` | Serviço de Registros — `GET /records/:recordId` |
+| Método | Rota                                     | Acesso                        | Destino                                                  |
+| ------ | ---------------------------------------- | ----------------------------- | -------------------------------------------------------- |
+| `GET`  | `/health`                                | Público                       | Resposta local                                           |
+| `POST` | `/auth/login`                            | Público                       | Serviço de Contas — `POST /auth/login`                   |
+| `POST` | `/accounts`                              | Público                       | Serviço de Contas — `POST /accounts`                     |
+| `POST` | `/auth/forgot-password`                  | Público                       | Serviço de Contas — `POST /auth/forgot-password`         |
+| `POST` | `/auth/reset-password`                   | Público                       | Serviço de Contas — `POST /auth/reset-password`          |
+| `POST` | `/auth/logout`                           | Protegido por `AuthGuard`     | Revogação local do `jti`                                 |
+| `GET`  | `/records`                               | Protegido por `AuthGuard`     | Serviço de Registros — `GET /records`                    |
+| `GET`  | `/records/:recordId`                     | Protegido por `AuthGuard`     | Serviço de Registros — `GET /records/:recordId`          |
+| `GET`  | `/credits/packages`                      | Protegido por `AuthGuard`     | Serviço de Créditos — `GET /credits/packages`            |
+| `POST` | `/credits/purchases`                     | Protegido por `AuthGuard`     | Serviço de Créditos — `POST /credits/purchases`          |
+| `GET`  | `/credits/purchases`                     | Protegido por `AuthGuard`     | Serviço de Créditos — `GET /credits/purchases`           |
+| `GET`  | `/credits/balance`                       | Protegido por `AuthGuard`     | Serviço de Créditos — `GET /credits/balance`             |
+| `POST` | `/credits/reservations`                  | Protegido por `AuthGuard`     | Serviço de Créditos — `POST /credits/reservations`       |
+| `POST` | `/credits/reservations/:id/commit`       | Protegido por `AuthGuard`     | Serviço de Créditos — `POST /credits/reservations/:id/commit` |
+| `POST` | `/credits/reservations/:id/release`      | Protegido por `AuthGuard`     | Serviço de Créditos — `POST /credits/reservations/:id/release` |
+| `POST` | `/credits/webhooks/payment`              | Público (webhook)             | Serviço de Créditos — `POST /credits/webhooks/payment`   |
+| `POST` | `/captures`                              | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures`                    |
+| `GET`  | `/captures/:id`                          | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id`                 |
+| `POST` | `/captures/:id/complete`                 | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/complete`       |
+| `POST` | `/captures/:id/interrupt`                | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/interrupt`      |
 
 A listagem de registros repassa os query params recebidos (`page`, `pageSize`, `status` etc.) ao Serviço de Registros.
 
@@ -56,6 +73,8 @@ As variáveis do gateway são carregadas do `.env` da raiz do monorepo. Use `env
 | `API_GATEWAY_SERVICE_PORT` | `3009`                  | Porta do gateway                                            |
 | `ACCOUNTS_SERVICE_PORT`    | `3001`                  | Porta do Serviço de Contas                                  |
 | `RECORDS_SERVICE_PORT`     | `3002`                  | Porta do Serviço de Registros                               |
+| `CREDITS_SERVICE_PORT`     | `3003`                  | Porta do Serviço de Créditos                                |
+| `CAPTURE_SERVICE_PORT`     | `3005`                  | Porta do Serviço de Captura                                 |
 | `JWT_SECRET`               | —                       | Segredo compartilhado com o Contas; mínimo de 32 caracteres |
 | `HTTP_TIMEOUT_MS`          | `5000`                  | Timeout das chamadas aos upstreams, em milissegundos        |
 | `FRONTEND_URL`             | `http://localhost:3000` | Origem permitida no CORS                                    |
@@ -170,7 +189,7 @@ pnpm --filter api-gateway lint
 pnpm --filter api-gateway build
 ```
 
-A suíte e2e usa Supertest e Nock para simular os upstreams, sem depender dos serviços reais. A cobertura inclui health, login, cadastro, logout/revogação, proxy de records, injeção de `X-User-Id`, header forjado, CORS e indisponibilidade do upstream.
+A suíte e2e usa Supertest e Nock para simular os upstreams, sem depender dos serviços reais. A cobertura inclui health, login, cadastro, recuperação de senha, logout/revogação, proxy de records, créditos (incluindo webhook público), captura, injeção de identidade, header forjado, CORS e indisponibilidade do upstream.
 
 ## Estrutura
 
@@ -185,6 +204,8 @@ src/
 │   └── outbound-ports.ts          # Contratos de token e revogação
 └── infra/
     ├── auth/                      # Controller, guard e verificação de JWT
+    ├── capture/                   # Proxy de captura
+    ├── credits/                   # Proxy de créditos e webhook de pagamento
     ├── records/                   # Proxy de registros
     ├── gateway-exception.filter.ts
     ├── gateway.controller.ts

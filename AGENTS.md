@@ -74,16 +74,30 @@ Serviços e estado atual:
 
 ### Rotas atuais do gateway
 
-| Rota                     | Acesso                    | Destino                                   |
-| ------------------------ | ------------------------- | ----------------------------------------- |
-| `GET /health`            | Público                   | Resposta local                            |
-| `POST /auth/login`       | Público                   | Serviço de Contas                         |
-| `POST /accounts`         | Público                   | Serviço de Contas                         |
-| `POST /auth/logout`      | Protegido por `AuthGuard` | Revogação local do `jti`                  |
-| `GET /records`           | Protegido por `AuthGuard` | Serviço de Registros (injeta `X-User-Id`) |
-| `GET /records/:recordId` | Protegido por `AuthGuard` | Serviço de Registros (injeta `X-User-Id`) |
+| Rota                                     | Acesso                                | Destino                                                 |
+| ---------------------------------------- | ------------------------------------- | ------------------------------------------------------- |
+| `GET /health`                            | Público                               | Resposta local                                          |
+| `POST /auth/login`                       | Público                               | Serviço de Contas                                       |
+| `POST /accounts`                         | Público                               | Serviço de Contas                                       |
+| `POST /auth/forgot-password`             | Público                               | Serviço de Contas                                       |
+| `POST /auth/reset-password`              | Público                               | Serviço de Contas                                       |
+| `POST /auth/logout`                      | Protegido por `AuthGuard`             | Revogação local do `jti`                                |
+| `GET /records`                           | Protegido por `AuthGuard`             | Serviço de Registros (injeta `X-User-Id`)               |
+| `GET /records/:recordId`                 | Protegido por `AuthGuard`             | Serviço de Registros (injeta `X-User-Id`)               |
+| `GET /credits/packages`                  | Protegido por `AuthGuard`             | Serviço de Créditos (injeta `X-User-Id`)                |
+| `POST /credits/purchases`                | Protegido por `AuthGuard`             | Serviço de Créditos (injeta `X-User-Id`)                |
+| `GET /credits/purchases`                 | Protegido por `AuthGuard`             | Serviço de Créditos (injeta `X-User-Id`)                |
+| `GET /credits/balance`                   | Protegido por `AuthGuard`             | Serviço de Créditos (injeta `X-User-Id`)                |
+| `POST /credits/reservations`             | Protegido por `AuthGuard`             | Serviço de Créditos (injeta `X-User-Id`)                |
+| `POST /credits/reservations/:id/commit`  | Protegido por `AuthGuard`             | Serviço de Créditos (injeta `X-User-Id`)                |
+| `POST /credits/reservations/:id/release` | Protegido por `AuthGuard`             | Serviço de Créditos (injeta `X-User-Id`)                |
+| `POST /credits/webhooks/payment`         | Público (webhook do provedor)         | Serviço de Créditos (sem headers de identidade)         |
+| `POST /captures`                         | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
+| `GET /captures/:id`                      | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
+| `POST /captures/:id/complete`            | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
+| `POST /captures/:id/interrupt`           | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
 
-O gateway não serve o frontend; o Next roda separadamente na porta 3000. Nas rotas de `records`, o `X-User-Id` vem do token e qualquer valor enviado pelo cliente é descartado.
+O gateway não serve o frontend; o Next roda separadamente na porta 3000. Nas rotas protegidas, a identidade vem do token e qualquer `X-User-*` enviado pelo cliente é descartado. O webhook de pagamento é público e ainda não valida assinatura (dívida registrada).
 
 ### Rotas atuais do Serviço de Contas
 
@@ -110,7 +124,7 @@ As rotas de recuperação de senha ainda não passam pelo gateway e não têm p�
 | `POST /credits/reservations/:id/commit`  | `X-User-Id` obrigatório | `200`; `404` reserva inexistente; `409` já liquidada     |
 | `POST /credits/reservations/:id/release` | `X-User-Id` obrigatório | `200`; `404` reserva inexistente                         |
 
-O Serviço de Créditos confia no header `X-User-Id`, mas o gateway ainda não faz proxy dessas rotas; em produção, o cliente não deve chamá-las diretamente sem a injeção feita pelo gateway.
+O Serviço de Créditos confia no header `X-User-Id`, que o gateway injeta nas rotas protegidas; em produção, o cliente não deve chamá-las diretamente.
 
 ### Rotas atuais do Serviço de Notificações
 
@@ -284,7 +298,7 @@ pnpm --filter web add <pacote>
 ## 8. Regras de domínio e limites entre serviços
 
 - **Não acesse dados de outro domínio diretamente.** Cada serviço só pode usar o seu schema (ADR-0006). Integrações entre serviços devem passar por HTTP/API ou pela biblioteca compartilhada prevista.
-- **O gateway é o ponto de autenticação.** Ele valida o JWT localmente (`HS256`) e mantém a lista de `jti` revogados. Serviços a jusante devem confiar no header `X-User-Id` injetado pelo gateway; nunca aceite `X-User-Id` vindo diretamente do cliente. O gateway já repassa esse header para o Serviço de Registros, mas ainda não faz proxy das rotas do Serviço de Créditos.
+- **O gateway é o ponto de autenticação.** Ele valida o JWT localmente (`HS256`) e mantém a lista de `jti` revogados. Serviços a jusante devem confiar no header `X-User-Id` injetado pelo gateway; nunca aceite `X-User-Id` vindo diretamente do cliente. O gateway já repassa esse header para Registros, Créditos e Captura.
 - O Serviço de Contas emite o JWT no login (`POST /auth/login`, resposta `200`) e expõe a recuperação de senha (`POST /auth/forgot-password` e `POST /auth/reset-password`). O logout e a revogação do `jti` estão no gateway; o Contas não possui `/auth/logout`, `/auth/verify`, `AuthGuard` nem `TokenRepository`.
 - **Senhas do Contas usam bcrypt** (`BcryptPasswordHasher`) e o cadastro e o reset aplicam a política forte de `domain/password-policy.ts` (8–72 caracteres, maiúscula, minúscula, número e símbolo). Senhas fracas respondem `422` com todos os motivos.
 - **Reset de senha**: `forgot` responde igual para e-mail existente ou não; o token é aleatório, guardado apenas como hash SHA-256, expira em 1 hora e é de uso único. Falha do notifier não pode quebrar nem revelar a resposta.
@@ -317,7 +331,7 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - O `start:prod` do Serviço de Contas usa a ordem correta (`node --env-file=../../.env --env-file=.env dist/main`); o do gateway também (`node --env-file=../../.env dist/main`). `JWT_SECRET` vem do `.env` da raiz; o `.env` de `apps/accounts` só contém sobrescritas locais.
 - O Serviço de Créditos usa **repositórios e gateway de pagamento em memória**: compras, saldo e reservas são perdidos no restart. A fila usa o publisher compartilhado escolhido por `QUEUE_PROVIDER` (`memory`/`rabbitmq`/`filesystem`). Não há Prisma/PostgreSQL, RabbitMQ provisionado nem Mercado Pago reais; `DB_PROVIDER`, `PAYMENT_PROVIDER` e `MERCADOPAGO_*` ainda não são lidos.
 - O `RabbitMqEmailQueuePublisher` fica em `@veridit/messaging` e é selecionado por `QUEUE_PROVIDER=rabbitmq` em Créditos e Contas; com `memory`, as mensagens não são entregues. O `FilesystemEmailQueuePublisher` usa o mesmo pacote e grava no spool local (`QUEUE_DIRECTORY`) para demo sem broker.
-- O gateway ainda não faz proxy das rotas de `credits`; o Serviço de Créditos confia no `X-User-Id` e não valida JWT. O frontend também não consome esses endpoints (páginas de créditos são estáticas).
+- O gateway já faz proxy das rotas de `credits` e de `captures`; o Serviço de Créditos confia no `X-User-Id` e não valida JWT. O frontend ainda não consome esses endpoints (páginas de créditos são estáticas).
 - O webhook de pagamento do Créditos não valida assinatura; a confirmação é idempotente por `providerReference`, mas o gateway in-memory é quem gera `externalId` para testes. O `ConfirmPaymentService` credita o saldo e publica a mensagem de e-mail.
 - O scheduler de expiração de reservas roda a cada 5 minutos (`@nestjs/schedule`) e usa `RESERVATION_TTL_MINUTES` do `.env` local de `apps/credits` (padrão 30). `CREDITS_SERVICE_PORT` fica no `.env` da raiz porque outros serviços também a leem.
 - O Serviço de Créditos segue o padrão ESM do monorepo: imports relativos com `.js`, build via `pnpm --filter credits build` (`nest build`), e `start:prod` com `--env-file-if-exists=.env` para tolerar a ausência do `.env` local.
