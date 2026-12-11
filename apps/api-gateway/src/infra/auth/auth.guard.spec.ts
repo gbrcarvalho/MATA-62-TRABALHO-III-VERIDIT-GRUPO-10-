@@ -14,6 +14,7 @@ function contextWith(authorization?: string): ExecutionContext {
 describe('AuthGuard', () => {
   const payload: TokenPayload = {
     sub: '1',
+    name: 'Maria Silva',
     email: 'user@email.com',
     type: 0,
     jti: 'token-id',

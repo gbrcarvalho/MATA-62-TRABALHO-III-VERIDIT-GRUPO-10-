@@ -1,5 +1,6 @@
 export type TokenPayload = {
   sub: string;
+  name: string;
   email: string;
   // UserType numérico emitido pelo Serviço de Contas: 0 = COMMON, 1 = LAWYER.
   type: number;
