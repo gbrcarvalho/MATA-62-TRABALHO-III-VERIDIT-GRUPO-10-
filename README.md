@@ -1,6 +1,6 @@
 # Trabalho III - Implementação de 30% do sistema Veridit
 
-Esta é a implementação do sistema Veridit a partir das decisões arquiteturais do grupo 1, conforme registrado na documentação em `/docs/adrs`. Dos 16 requisitos, foram implementados 7 (REQ-01, REQ-03, REQ-04, REQ-05, REQ-06, REQ-12 e REQ-13), conforme os diagramas em `/docs/diagrams`. A API de recuperação de senha (REQ-02) também está implementada no Serviço de Contas; as páginas do web existem, mas o proxy no gateway ainda está pendente.
+Esta é a implementação do sistema Veridit a partir das decisões arquiteturais do grupo 1, conforme registrado na documentação em `/docs/adrs`. Dos 16 requisitos, foram implementados 14 (REQ-01 a REQ-13, com REQ-11 dividido em REQ-11a e REQ-11b), conforme os diagramas em `/docs/diagrams`. A API de recuperação de senha (REQ-02) está implementada no Serviço de Contas; as páginas do web existem, mas o proxy no gateway ainda está pendente.
 
 Por se tratar de uma equipe iniciante, cujos integrantes não dominavam toda a stack utilizada, optou-se por concentrar o desenvolvimento na lógica de negócio, isolando-a da infraestrutura e das características arquiteturais (como persistência e segurança). Por esse motivo, algumas dependências externas foram substituídas por mocks. Essa separação, além de facilitar os testes e a manutenção, permite que a infraestrutura real seja integrada futuramente sem alterações na lógica de negócio.
 
@@ -14,6 +14,7 @@ Por se tratar de uma equipe iniciante, cujos integrantes não dominavam toda a s
 | REQ-04    | Sair do sistema                              | [fluxo-req-04](docs/diagrams/fluxo-req-04.md) | [sequencia-req-04](docs/diagrams/sequencia-req-04.md) |
 | REQ-05    | Comprar créditos                             | [fluxo-req-05](docs/diagrams/fluxo-req-05.md) | [sequencia-req-05](docs/diagrams/sequencia-req-05.md) |
 | REQ-06    | Pagar créditos (Mercado Pago ou Pix)         | [fluxo-req-06](docs/diagrams/fluxo-req-06.md) | [sequencia-req-06](docs/diagrams/sequencia-req-06.md) |
+| REQ-07    | Confirmar pagamento por e-mail               | —                                             | —                                                     |
 | REQ-08    | Iniciar registro                             | [fluxo-req-08](docs/diagrams/fluxo-req-08.md) | [sequencia-req-08](docs/diagrams/sequencia-req-08.md) |
 | REQ-09    | Concluir gravação                            | [fluxo-req-09](docs/diagrams/fluxo-req-09.md) | [sequencia-req-09](docs/diagrams/sequencia-req-09.md) |
 | REQ-10    | Confirmar gravação por e-mail                | [fluxo-req-10](docs/diagrams/fluxo-req-10.md) | [sequencia-req-10](docs/diagrams/sequencia-req-10.md) |
@@ -31,7 +32,7 @@ Seguimos o estilo arquitetural (Service-Based Architecture) definida pelo [grupo
 | Serviço de Contas       | `apps/accounts`      | REQ-01, REQ-02 (API), REQ-03             | [uml-accounts](docs/diagrams/uml-accounts.md)           |
 | Serviço de Registros    | `apps/records`       | REQ-12, REQ-13                           | [uml-records](docs/diagrams/uml-records.md)             |
 | API Gateway             | `apps/api-gateway`   | REQ-04                                   | —                                                       |
-| Serviço de Créditos     | `apps/credits`       | REQ-05, REQ-06                           | [uml-credits](docs/diagrams/uml-credits.md)             |
+| Serviço de Créditos     | `apps/credits`       | REQ-05, REQ-06, REQ-07                   | [uml-credits](docs/diagrams/uml-credits.md)             |
 | Serviço de Captura      | `apps/capture`       | REQ-08, REQ-09, REQ-10, REQ-11a, REQ-11b | [uml-capture](docs/diagrams/uml-capture.md)             |
 | Serviço de Notificações | `apps/notifications` | Suporte a REQ-02/05/06/07/10/11 (fila)   | [uml-notifications](docs/diagrams/uml-notifications.md) |
 
