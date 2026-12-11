@@ -8,6 +8,7 @@ import { GatewayModule } from '../src/infra/gateway.module.js';
 
 const accountsUrl = 'http://localhost:3001';
 const recordsUrl = 'http://localhost:3002';
+const creditsUrl = 'http://localhost:3003';
 
 let app: INestApplication;
 let jwt: JwtService;
@@ -156,6 +157,55 @@ describe('API Gateway (e2e)', () => {
       .expect(200);
 
     expect(res.body).toEqual({ recordId: 'record-0000' });
+    expect(destiny.isDone()).toBe(true);
+  });
+
+  it('GET /credits/balance requires a token', async () => {
+    await request(app.getHttpServer()).get('/credits/balance').expect(401);
+  });
+
+  it('GET /credits/balance proxies and injects X-User-Id', async () => {
+    const destiny = nock(creditsUrl)
+      .get('/credits/balance')
+      .matchHeader('x-user-id', 'user-1')
+      .reply(200, { available: 10, reserved: 0 });
+
+    const res = await request(app.getHttpServer())
+      .get('/credits/balance')
+      .set('Authorization', `Bearer ${signToken()}`)
+      .set('X-User-Id', 'attacker')
+      .expect(200);
+
+    expect(res.body).toEqual({ available: 10, reserved: 0 });
+    expect(destiny.isDone()).toBe(true);
+  });
+
+  it('POST /credits/reservations/:id/commit proxies and returns 200', async () => {
+    const destiny = nock(creditsUrl)
+      .post('/credits/reservations/res-1/commit')
+      .matchHeader('x-user-id', 'user-1')
+      .reply(200, { status: 'COMMITTED' });
+
+    await request(app.getHttpServer())
+      .post('/credits/reservations/res-1/commit')
+      .set('Authorization', `Bearer ${signToken()}`)
+      .expect(200);
+
+    expect(destiny.isDone()).toBe(true);
+  });
+
+  it('POST /credits/webhooks/payment is public and forwards the body', async () => {
+    const body = { providerReference: 'pay-1', status: 'APPROVED' };
+    const destiny = nock(creditsUrl)
+      .post('/credits/webhooks/payment', body)
+      .reply(200, { status: 'confirmed' });
+
+    const res = await request(app.getHttpServer())
+      .post('/credits/webhooks/payment')
+      .send(body)
+      .expect(200);
+
+    expect(res.body).toEqual({ status: 'confirmed' });
     expect(destiny.isDone()).toBe(true);
   });
 
