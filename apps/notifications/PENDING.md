@@ -2,10 +2,10 @@
 
 Esta fase entrega **consumo e envio** de e-mails, com Créditos e Contas já publicando na fila. As integrações abaixo continuam fora do escopo e são necessárias para operar de ponta a ponta em produção.
 
-## 1. Captura como produtora futura
+## 1. Produtores
 
-- **Captura** (`apps/capture`): ainda não implementada; deverá publicar os e-mails de conclusão/falha de captura.
-- Créditos (confirmação de compra) e Contas (reset de senha com `MAIL_PROVIDER=queue`) já publicam o contrato `Message` via `@veridit/contracts` + `@veridit/messaging`.
+- Créditos (confirmação de compra), Captura (conclusão, via `buildCaptureEmail`) e Contas (reset de senha com `MAIL_PROVIDER=queue`) já publicam o contrato `Message` via `@veridit/contracts` + `@veridit/messaging`.
+- Interrupções de captura não publicam e-mail.
 - O smoke [`scripts/rabbitmq-smoke.mjs`](../../scripts/rabbitmq-smoke.mjs) continua disponível para validar publish → fila → consumer sem depender dos apps.
 
 ## 2. Broker RabbitMQ

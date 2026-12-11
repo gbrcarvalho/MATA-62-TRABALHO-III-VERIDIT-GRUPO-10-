@@ -24,7 +24,7 @@ Mensagens rejeitadas com `nack(msg, false, false)` (payload inválido ou falha n
 | ------------------------------------ | --------------------------------------------- | ------------------------------------------------- |
 | Créditos                             | Confirmação de compra no webhook de pagamento | `QUEUE_PROVIDER=rabbitmq` no `.env` da raiz       |
 | Contas                               | Reset de senha                                | `MAIL_PROVIDER=queue` + `QUEUE_PROVIDER=rabbitmq` |
-| Captura                              | Conclusão/falha de captura (futuro)           | ainda não implementado                            |
+| Captura                              | Conclusão de gravação ou captura de tela      | `buildCaptureEmail` + `EmailQueuePublisher`       |
 | Smoke (`scripts/rabbitmq-smoke.mjs`) | Mensagem de exemplo para validar a topologia  | `QUEUE_PROVIDER=rabbitmq`                         |
 
 `MAIL_PROVIDER=queue` só existe no Serviço de Contas; Créditos sempre publica quando confirma um pagamento.
