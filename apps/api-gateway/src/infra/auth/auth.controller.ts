@@ -42,15 +42,15 @@ export class AuthController {
     return data
   }
 
-//   @HttpCode(200)
-//   @Post(routes.auth.resetPassword.$)
-//   async resetPassword(@Body() body: { token: string, password: string }) {
-//     const { data } = await firstValueFrom(
-//       this.http.post(routes.auth.resetPassword.destiny, body)
-//     )
-//
-//     return data
-//   }
+  @HttpCode(200)
+  @Post('auth/reset-password')
+  async resetPassword(@Body() body: { token: string, password: string }) {
+    const { data } = await firstValueFrom(
+      this.http.post(routes.auth.resetPassword.destiny, body)
+    )
+
+    return data
+  }
 
   @UseGuards(AuthGuard)
   @HttpCode(200)
