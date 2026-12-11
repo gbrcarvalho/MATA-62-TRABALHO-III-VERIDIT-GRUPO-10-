@@ -72,6 +72,7 @@ src/
 
 - Recebimento de Webhook de confirmação (`POST /credits/webhooks/payment`).
 - Processamento idempotente: garante que pagamentos duplicados não alterem o saldo mais de uma vez.
+- **Atenção (pendente):** o webhook é público e ainda não valida a origem. Não há verificação de `x-signature`, de `MERCADOPAGO_WEBHOOK_SECRET` nem consulta ao provedor. Qualquer chamada com um `externalId` existente e não pago credita o saldo. Até a validação ser implementada (ver [`PENDING.md`](./PENDING.md#verificação-de-origem-do-webhook-de-pagamento)), não trate esse endpoint como confiável em produção.
 - Crédito automático no saldo do usuário (`CreditBalance`).
 - Publicação de e-mail de confirmação na fila (ADR-012), usando `buildPurchaseConfirmationMessage` de `@veridit/contracts` e `EmailQueuePublisher` de `@veridit/messaging`. A mensagem é o contrato `Message` (`name`, `email`, `subject`, `content`).
 
@@ -98,7 +99,7 @@ src/
 | `GET`  | `/credits/packages`                 | Sim                        | Listagem dos pacotes de crédito                   |
 | `POST` | `/credits/purchases`                | Sim                        | Criação de compra e geração de cobrança           |
 | `GET`  | `/credits/purchases`                | Sim                        | Histórico de compras do usuário                   |
-| `POST` | `/credits/webhooks/payment`         | Não                        | Webhook de confirmação de pagamento pelo provedor |
+| `POST` | `/credits/webhooks/payment`         | Não                        | Webhook de confirmação de pagamento pelo provedor (**origem não validada**; ver [`PENDING.md`](./PENDING.md)) |
 | `GET`  | `/credits/balance`                  | Sim                        | Consulta de saldo (disponível e reservado)        |
 | `POST` | `/credits/reservations`             | Sim                        | Reserva 1 crédito para início de registro         |
 | `POST` | `/credits/reservations/:id/commit`  | Sim                        | Confirma o débito do crédito reservado            |
