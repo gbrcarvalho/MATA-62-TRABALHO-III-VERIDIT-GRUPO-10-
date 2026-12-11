@@ -3,6 +3,7 @@ import { GatewayController } from './gateway.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { RecordsController } from './records/records.controller.js';
 import { CreditsController } from './credits/credits.controller.js';
+import { CreditsWebhookController } from './credits/credits-webhook.controller.js';
 import { HttpModule } from '@nestjs/axios';
 import { APP_FILTER } from '@nestjs/core';
 import { GatewayExceptionFilter } from './gateway-exception.filter.js';
@@ -33,7 +34,13 @@ const httpTimeout =
       signOptions: { expiresIn: '1h' },
     }),
   ],
-  controllers: [GatewayController, AuthController, RecordsController, CreditsController],
+  controllers: [
+    GatewayController,
+    AuthController,
+    RecordsController,
+    CreditsController,
+    CreditsWebhookController,
+  ],
   providers: [
     { provide: APP_FILTER, useClass: GatewayExceptionFilter },
     { provide: TokenVerificator, useClass: TokenVerificatorService },
