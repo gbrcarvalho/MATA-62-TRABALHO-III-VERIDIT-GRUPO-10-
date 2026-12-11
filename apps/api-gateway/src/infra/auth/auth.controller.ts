@@ -32,15 +32,15 @@ export class AuthController {
     return data
   }
 
-//   @HttpCode(202)
-//   @Post(routes.auth.forgotPassword.$)
-//   async forgotPassword(@Body() body: { email: string }) {
-//     const { data } = await firstValueFrom(
-//       this.http.post(routes.auth.forgotPassword.destiny, body)
-//     )
-//
-//     return data
-//   }
+  @HttpCode(202)
+  @Post('auth/forgot-password')
+  async forgotPassword(@Body() body: { email: string }) {
+    const { data } = await firstValueFrom(
+      this.http.post(routes.auth.forgotPassword.destiny, body)
+    )
+
+    return data
+  }
 
 //   @HttpCode(200)
 //   @Post(routes.auth.resetPassword.$)
