@@ -9,6 +9,7 @@ import { GatewayModule } from '../src/infra/gateway.module.js';
 const accountsUrl = 'http://localhost:3001';
 const recordsUrl = 'http://localhost:3002';
 const creditsUrl = 'http://localhost:3003';
+const captureUrl = 'http://localhost:3005';
 
 let app: INestApplication;
 let jwt: JwtService;
@@ -29,6 +30,7 @@ afterAll(async () => {
 function signToken(overrides: Partial<{ sub: string; jti: string }> = {}) {
   return jwt.sign({
     sub: overrides.sub ?? 'user-1',
+    name: 'Maria Silva',
     email: 'user@example.com',
     type: 0,
     jti: overrides.jti ?? 'token-id',
@@ -206,6 +208,57 @@ describe('API Gateway (e2e)', () => {
       .expect(200);
 
     expect(res.body).toEqual({ status: 'confirmed' });
+    expect(destiny.isDone()).toBe(true);
+  });
+
+  it('POST /captures requires a token', async () => {
+    await request(app.getHttpServer()).post('/captures').send({ url: 'https://example.com' }).expect(401);
+  });
+
+  it('POST /captures injects user headers and drops client-sent identity', async () => {
+    const destiny = nock(captureUrl)
+      .post('/captures', { url: 'https://example.com', type: 'SCREENSHOT' })
+      .matchHeader('x-user-id', 'user-1')
+      .matchHeader('x-user-email', 'user@example.com')
+      .matchHeader('x-user-name', 'Maria Silva')
+      .reply(201, { captureId: 'capture-1', status: 'COMPLETED' });
+
+    const res = await request(app.getHttpServer())
+      .post('/captures')
+      .set('Authorization', `Bearer ${signToken()}`)
+      .set('X-User-Id', 'attacker')
+      .set('X-User-Email', 'attacker@example.com')
+      .set('X-User-Name', 'Attacker')
+      .send({ url: 'https://example.com', type: 'SCREENSHOT' })
+      .expect(201);
+
+    expect(res.body).toEqual({ captureId: 'capture-1', status: 'COMPLETED' });
+    expect(destiny.isDone()).toBe(true);
+  });
+
+  it('POST /captures/:id/complete preserves the 409 status from the capture service', async () => {
+    nock(captureUrl)
+      .post('/captures/capture-1/complete')
+      .matchHeader('x-user-id', 'user-1')
+      .reply(409, { message: 'Captura interrompida' });
+
+    await request(app.getHttpServer())
+      .post('/captures/capture-1/complete')
+      .set('Authorization', `Bearer ${signToken()}`)
+      .expect(409);
+  });
+
+  it('GET /captures/:id proxies the detail', async () => {
+    const destiny = nock(captureUrl)
+      .get('/captures/capture-1')
+      .matchHeader('x-user-id', 'user-1')
+      .reply(200, { captureId: 'capture-1' });
+
+    await request(app.getHttpServer())
+      .get('/captures/capture-1')
+      .set('Authorization', `Bearer ${signToken()}`)
+      .expect(200);
+
     expect(destiny.isDone()).toBe(true);
   });
 
