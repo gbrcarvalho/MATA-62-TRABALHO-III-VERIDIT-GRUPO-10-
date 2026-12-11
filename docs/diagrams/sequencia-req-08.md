@@ -1,6 +1,6 @@
 # Diagrama de sequência — REQ 08: Iniciar registro
 
-O API Gateway aparece para mostrar de onde vêm os headers de identidade, mas o proxy de captura ainda não existe nesta entrega.
+O API Gateway aparece para mostrar de onde vêm os headers de identidade: ele faz proxy de `POST /captures` e injeta `X-User-Id`, `X-User-Email` e `X-User-Name` a partir do token.
 
 ```mermaid
 sequenceDiagram

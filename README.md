@@ -9,7 +9,7 @@ Por se tratar de uma equipe iniciante, cujos integrantes não dominavam toda a s
 | Requisito | Descrição                                    | Diagrama de fluxo                             | Diagrama de sequência                                 |
 | --------- | -------------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
 | REQ-01    | Cadastrar usuário                            | [fluxo-req-01](docs/diagrams/fluxo-req-01.md) | [sequencia-req-01](docs/diagrams/sequencia-req-01.md) |
-| REQ-02    | Recuperar senha (API no Contas; proxy no gateway pendente) | [fluxo-req-02](docs/diagrams/fluxo-req-02.md) | [sequencia-req-02](docs/diagrams/sequencia-req-02.md) |
+| REQ-02    | Recuperar senha (API no Contas; proxy no gateway) | [fluxo-req-02](docs/diagrams/fluxo-req-02.md) | [sequencia-req-02](docs/diagrams/sequencia-req-02.md) |
 | REQ-03    | Logar no sistema                             | [fluxo-req-03](docs/diagrams/fluxo-req-03.md) | [sequencia-req-03](docs/diagrams/sequencia-req-03.md) |
 | REQ-04    | Sair do sistema                              | [fluxo-req-04](docs/diagrams/fluxo-req-04.md) | [sequencia-req-04](docs/diagrams/sequencia-req-04.md) |
 | REQ-05    | Comprar créditos                             | [fluxo-req-05](docs/diagrams/fluxo-req-05.md) | [sequencia-req-05](docs/diagrams/sequencia-req-05.md) |
@@ -109,7 +109,7 @@ Status das implementações em relação às decisões arquiteturais (detalhes e
 | Serviço de Contas       | Cadastro, autenticação e recuperação de senha                  | `apps/accounts`                                                                                                      |
 | Serviço de Registros    | Consulta dos registros realizados pelo usuário                 | `apps/records`                                                                                                       |
 | Serviço de Notificações | Envio de e-mails de confirmação                                | `apps/notifications` (consumo e envio; producers de Créditos, Contas e Captura integrados)                           |
-| Serviço de Captura      | Captura de tela e gravação executadas no servidor              | `apps/capture` (captura, selagem, créditos e e-mail; sem proxy no gateway nem frontend)                              |
+| Serviço de Captura      | Captura de tela e gravação executadas no servidor              | `apps/capture` (captura, selagem, créditos e e-mail; com proxy no gateway, sem frontend)                              |
 | Serviço de Créditos     | Compra, reserva e débito de créditos                           | `apps/credits` (implementado parcialmente; infraestrutura em memória)                                                |
 | API Gateway (UI)        | Ponto de entrada, validação de tokens e encerramento de sessão | `apps/api-gateway`                                                                                                   |
 | Frontend                | Interface do cliente                                           | `apps/web`                                                                                                           |

@@ -90,7 +90,7 @@ A recuperação de senha tem três caminhos, escolhidos por `MAIL_PROVIDER`:
 
 Com `MAIL_PROVIDER=queue`, o `QueuePasswordResetNotifier` monta a mensagem com `buildPasswordResetMessage` (`@veridit/contracts`) e publica via `EmailQueuePublisher` (`@veridit/messaging`). O envio é assíncrono: o Contas não conhece SMTP nem o provedor de e-mail. Nos três casos a falha de envio não altera a resposta `202` genérica, e a fila não bloqueia o `202`.
 
-O link aponta para `PASSWORD_RESET_URL` (padrão `http://localhost:3000/reset-password`). A página existe no web; falta apenas o proxy no gateway.
+O link aponta para `PASSWORD_RESET_URL` (padrão `http://localhost:3000/reset-password`). A página existe no web e as rotas são acessadas pelo gateway.
 
 ## Tipos de conta
 
@@ -146,7 +146,7 @@ Os testes unitários cobrem a configuração de e-mail e o `QueuePasswordResetNo
 - Tokens de reset ficam em memória: são perdidos no restart e não são compartilhados entre instâncias.
 - JWTs emitidos antes da troca de senha continuam válidos até expirarem (20 min por padrão).
 - Não há rate limiting em `/auth/forgot-password` nem em `/auth/reset-password`.
-- O link de reset aponta para `/reset-password`; a página existe no web, mas o gateway ainda não faz proxy de `/auth/forgot-password` nem de `/auth/reset-password`.
+- O link de reset aponta para `/reset-password`; a página existe no web e o gateway faz proxy público de `/auth/forgot-password` e `/auth/reset-password`.
 - `AccountResponseDto` expõe `createAt` (grafia com typo) por compatibilidade com o frontend; a correção fica para a etapa de integração web.
 
 O backlog completo de dívidas, prioridades e próximos passos está em [`PENDING.md`](./PENDING.md).

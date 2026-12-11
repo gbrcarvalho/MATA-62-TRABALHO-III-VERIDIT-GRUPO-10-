@@ -141,7 +141,7 @@ classDiagram
 2. Nas rotas de `records`, o `X-User-Id` vem sempre do `sub` do token. Qualquer `X-User-Id` enviado pelo cliente é ignorado, pois o controller não repassa o header de entrada.
 3. `LogoutService` grava o `jti` em `RevokedTokenRepository` (`InMemoryTokenRepository`). A revogação some no restart e não é compartilhada entre instâncias; a entrada é removida automaticamente ao expirar o `exp` do token.
 4. O gateway não emite tokens: quem assina é o Serviço de Contas (ADR-0007). O `JwtModule` do gateway só é usado para verificação.
-5. Rotas de recuperação de senha (`/auth/forgot-password` e `/auth/reset-password`) estão comentadas em `AuthController` e ainda não fazem proxy. Em `routes.ts`, os destinos e portas `4001`/`4002` estão desatualizados.
+5. Rotas de recuperação de senha (`/auth/forgot-password` e `/auth/reset-password`) são públicas e fazem proxy para o Serviço de Contas (porta `3001`). Rotas de créditos, webhook de pagamento e captura também têm proxy, com identidade injetada a partir do token.
 6. Falhas de upstream são mapeadas pelo `GatewayExceptionFilter`: erro com resposta preserva o status; timeout responde `504`; conexão recusada ou DNS responde `503`; demais erros sem resposta, `502`. O gateway não faz retry.
 7. `main.ts` aplica `express-rate-limit` global (`max: 3` por minuto por IP). O texto da mensagem e o comentário citam 10 requisições, o que está inconsistente com o valor configurado.
 8. `configureApp` habilita CORS para `FRONTEND_URL` com os headers `Content-Type` e `Authorization`.

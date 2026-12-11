@@ -24,7 +24,7 @@ Este repositório é o **Trabalho III**: implementação de 30% do sistema, cobr
 | REQ-12    | Listar registros realizados                  | `apps/records`     |
 | REQ-13    | Visualizar detalhes dos registros            | `apps/records`     |
 
-O restante (banco real, integração dos créditos e da captura com gateway/web, e o proxy do reset no gateway) está previsto na arquitetura, mas ainda não implementado. A captura está implementada no backend (`apps/capture`), com a biblioteca de integridade em `packages/integrity`.
+O restante (banco real, integração dos créditos e da captura com o web, e a validação de assinatura do webhook de pagamento) está previsto na arquitetura, mas ainda não implementado. A captura está implementada no backend (`apps/capture`), com a biblioteca de integridade em `packages/integrity`.
 
 ## 2. Documentação que manda nas decisões
 
@@ -60,12 +60,12 @@ Serviços e estado atual:
 
 | Serviço                   | Pasta                | Estado                                                                                                                                                                 |
 | ------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contas                    | `apps/accounts`      | Implementado (REQ-01, 03); API de REQ-02 com páginas no web, sem proxy no gateway; bcrypt, política de senha, emite JWT e não valida token nem faz logout              |
+| Contas                    | `apps/accounts`      | Implementado (REQ-01, 03); REQ-02 com proxy no gateway e páginas no web; bcrypt, política de senha, emite JWT com `name` e não valida token nem faz logout              |
 | Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13)                                                                                                                                 |
 | API Gateway               | `apps/api-gateway`   | Implementado (login, cadastro, logout, verificação local de JWT, proxy de records e health)                                                                            |
 | Frontend                  | `apps/web`           | Implementado para os requisitos atuais; páginas de créditos são estáticas                                                                                              |
-| Captura                   | `apps/capture`       | Implementado (REQ-08, 09, 10, 11a, 11b) no backend; sem proxy no gateway e sem páginas no web; motor fake ou Playwright; créditos e registros com desvios documentados |
-| Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; sem proxy no gateway/web                    |
+| Captura                   | `apps/capture`       | Implementado (REQ-08, 09, 10, 11a, 11b) no backend, com proxy no gateway; sem páginas no web; motor fake ou Playwright; créditos e registros com desvios documentados |
+| Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; com proxy no gateway, sem páginas no web                    |
 | Notificações              | `apps/notifications` | Implementado (consumo e envio por SMTP); consumers RabbitMQ/filesystem/memory; producers de Créditos/Contas integrados; broker real e retry pendentes                  |
 | Biblioteca de Integridade | `packages/integrity` | Implementado — SHA-256, carimbo de tempo (`TimestampProvider`) e HMAC-SHA256 do manifesto, com portas e adaptadores                                                    |
 | Contratos compartilhados  | `packages/contracts` | Implementado — `Message`, `parseMessage`, builders e `escapeHtml`                                                                                                      |
@@ -108,7 +108,7 @@ O gateway não serve o frontend; o Next roda separadamente na porta 3000. Nas ro
 | `POST /auth/forgot-password` | Público | `202` com mensagem genérica; `400` para e-mail inválido           |
 | `POST /auth/reset-password`  | Público | `200` ao trocar; `400` token inválido/expirado; `422` senha fraca |
 
-As rotas de recuperação de senha ainda não passam pelo gateway e não têm páginas no frontend.
+As rotas de recuperação de senha passam pelo gateway como públicas e têm páginas no frontend.
 
 ### Rotas atuais do Serviço de Créditos
 
@@ -144,7 +144,7 @@ O Serviço de Notificações não expõe rotas de envio: as mensagens chegam pel
 | `POST /captures/:id/complete`  | `X-User-Id` obrigatório                                  | `200` (idempotente); `409` se interrompida; `502` se o registro não for gravado (repetível)                                                  |
 | `POST /captures/:id/interrupt` | `X-User-Id` obrigatório                                  | `200` (idempotente); `409` se concluída                                                                                                      |
 
-O Serviço de Captura confia nos headers `X-User-*`, que ainda não são injetados pelo gateway. Não deve ser exposto publicamente antes do proxy autenticado.
+O Serviço de Captura confia nos headers `X-User-*`, que o gateway injeta a partir do token nas rotas protegidas. Não deve ser exposto diretamente, fora do gateway.
 
 ## 4. Estrutura do monorepo
 
@@ -319,7 +319,9 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - `POST /auth/login` responde **200** (`@HttpCode(200)`).
 - A política de senha (`domain/password-policy.ts`) é aplicada no `CreateAccountService` e no `ResetPasswordService`; senhas fracas respondem `422` com todos os motivos.
 - `AccountResponseDto` expõe o campo `createAt` (grafia com typo) porque o frontend atual depende desse nome. Não renomeie para `createdAt` sem atualizar o `apps/web`; a correção fica para a etapa de integração web.
-- A recuperação de senha está implementada apenas no Contas: não há proxy no gateway nem páginas `/forgot-password`/`/reset-password` no web, e o link de reset aponta para uma página inexistente.
+- A recuperação de senha está implementada no Contas, com proxy público no gateway e páginas `/forgot-password`/`/reset-password` no web.
+- Tokens JWT emitidos antes da inclusão de `name` no payload não têm o claim; a captura recebe `X-User-Name` vazio até o usuário logar de novo.
+- O webhook de pagamento (`POST /credits/webhooks/payment`) é público no gateway e não valida assinatura de provedor; a confirmação é idempotente, mas qualquer chamada direta é aceita até essa validação existir.
 - Tokens de reset ficam em memória (`InMemoryPasswordResetTokenRepository`): são perdidos no restart e não são compartilhados entre instâncias. Não há rate limiting em `forgot`/`reset` e JWTs emitidos antes da troca continuam válidos até expirarem.
 - O `ConsolePasswordResetNotifier` só pode ser usado fora de produção; em produção o boot falha se `MAIL_PROVIDER=console`, e `MAIL_PROVIDER=brevo` exige `BREVO_API_KEY`/`MAIL_FROM_*`. Com `MAIL_PROVIDER=queue`, o `QueuePasswordResetNotifier` publica a mensagem e o Serviço de Notificações entrega por SMTP (ADR-0012); `QUEUE_PROVIDER=memory` e `QUEUE_PROVIDER=filesystem` em produção falham no boot da fila.
 - O repositório de registros carrega o seed em memória; a paginação é feita antes do filtro por usuário/status e o `total` retornado é o tamanho da página filtrada. Ao mexer em REQ-12, alinhe com o diagrama (filtro antes de paginar, ordenação por `startedAt` decrescente e total correto).
@@ -353,7 +355,7 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - O armazenamento de artefatos é local e write-once (`wx` + `chmod` best-effort). No Windows o `chmod` pode não ter efeito; não é WORM real.
 - Os schedulers de expiração (5 min) e de reconciliação de créditos e registros (`CAPTURE_RECONCILE_INTERVAL_MINUTES`) usam um lock de arquivo `captures.lock`. Lock abandonado é assumido após 10 min.
 - O estado da captura (`captures.json`) é escrito de forma atômica com mutex em processo. Arquivo corrompido falha com mensagem clara e não é sobrescrito.
-- Sem proxy no gateway nem páginas no web para a captura; os endpoints assumem que os headers `X-User-*` vieram do gateway.
+- A captura é exposta pelo gateway com `AuthGuard` e headers `X-User-*` injetados a partir do token; ainda não há páginas no web. Os endpoints assumem que esses headers vieram do gateway.
 - O Serviço de Captura ainda não tem RFC 3161 nem DLQ/retry próprios: a publicação do e-mail é best-effort e a fila é do `@veridit/messaging`.
 
 ## 10. Fluxo para implementar um requisito

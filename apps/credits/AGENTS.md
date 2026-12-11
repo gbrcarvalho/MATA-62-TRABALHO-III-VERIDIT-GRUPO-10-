@@ -65,7 +65,7 @@ src/
 
 - Repositórios e gateway de pagamento são em memória: compras, saldo e reservas somem no restart.
 - Não há Prisma/PostgreSQL nem Mercado Pago real (ver `PENDING.md`).
-- O gateway ainda não faz proxy das rotas de créditos; o serviço depende de `X-User-Id` injetado pelo gateway, que ainda não existe para essas rotas.
+- O gateway faz proxy das rotas de créditos e injeta `X-User-Id` a partir do token; o webhook de pagamento é público no gateway e não valida assinatura.
 - Retry e idempotência de entrega de e-mail ficam para a Etapa E.
 
 ## 7. Fluxo de trabalho

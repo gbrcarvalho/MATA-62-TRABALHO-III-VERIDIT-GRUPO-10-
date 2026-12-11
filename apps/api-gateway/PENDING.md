@@ -124,11 +124,8 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 ## Dívidas aceitas e itens fora de escopo
 
-- Metadados mortos e comentários em `src/routes.ts` — mantidos por decisão do time.
-- Métodos comentados de forgot/reset em `src/infra/auth/auth.controller.ts` — pertencem a uma funcionalidade futura.
-- Testes comentados de forgot/reset — idem.
 - Limpeza dos endpoints legados `POST /auth/logout` e `POST /auth/verify` do Serviço de Contas.
-- Proxies para créditos, captura e notificações — os serviços ainda não existem.
+- Proxy de notificações — o serviço não expõe rotas públicas a encaminhar.
 - Migrations, banco PostgreSQL, fila e infraestrutura real — previstos nas ADRs, fora desta entrega.
 
 ## Fora do gateway, mas impacta o fluxo
@@ -140,11 +137,14 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 ## Já implementado
 
 - Proxy autenticado de `GET /records` e `GET /records/:recordId`.
-- Injeção de `X-User-Id` a partir do token e descarte do header enviado pelo cliente.
+- Proxy público de recuperação de senha (`/auth/forgot-password` e `/auth/reset-password`).
+- Proxy autenticado das rotas de créditos e webhook público de pagamento (`POST /credits/webhooks/payment`).
+- Proxy autenticado das rotas de captura (`POST /captures`, `GET /captures/:id`, `complete` e `interrupt`).
+- Injeção de `X-User-Id` (e `X-User-Email`/`X-User-Name` na captura) a partir do token e descarte dos headers enviados pelo cliente.
 - Repasse de query params da listagem.
 - Logout com revogação local do `jti`.
 - Validação local do JWT com HS256.
-- Mapeamento de erros: 4xx/5xx do upstream preservados, 503 para indisponibilidade, 504 para timeout e 502 para falhas sem resposta.
+- Mapeamento de erros: 4xx/5xx do upstream preservados, 503 para indisponibilidade, 504 para timeout e 502 para falhas sem resposta, com testes e2e para as rotas novas.
 - Timeout configurável por `HTTP_TIMEOUT_MS`.
 - CORS configurável por `FRONTEND_URL`.
 - Testes unitários e e2e do gateway.

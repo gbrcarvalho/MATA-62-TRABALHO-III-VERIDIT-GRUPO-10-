@@ -40,11 +40,9 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 ### 5. Integração da recuperação de senha com gateway e frontend
 
-**Situação atual:** `POST /auth/forgot-password` e `POST /auth/reset-password` existem apenas no Serviço de Contas (`localhost:3001`). O gateway não faz proxy dessas rotas. As páginas `/forgot-password` e `/reset-password` já existem no web.
+**Situação atual:** resolvido. `POST /auth/forgot-password` e `POST /auth/reset-password` são acessados pelo gateway como rotas públicas, sem `AuthGuard`, e as páginas `/forgot-password` e `/reset-password` existem no web.
 
-**Impacto:** o fluxo não é utilizável pelo produto pela interface atual.
-
-**Próximo passo:** adicionar o proxy no gateway e alinhar o contrato de resposta. As rotas são públicas, então não devem exigir `AuthGuard`.
+**Próximo passo:** manter o contrato coberto por testes (ver item 17).
 
 ### 6. Validação externa de e-mail e CPF
 
@@ -132,9 +130,9 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 ### 17. Teste de contrato com o gateway e o web
 
-**Situação atual:** o fluxo de reset não tem contrato compartilhado com o gateway nem com o frontend.
+**Situação atual:** o gateway tem e2e para o proxy de `forgot-password` e `reset-password`, mas não há teste de contrato compartilhado com o frontend.
 
-**Próximo passo:** depois de criar o proxy no gateway, adicionar testes de contrato para os formatos de requisição e resposta de `forgot-password` e `reset-password`.
+**Próximo passo:** adicionar testes de contrato para os formatos de requisição e resposta de `forgot-password` e `reset-password`.
 
 ## Dívidas aceitas e itens fora de escopo
 
@@ -142,7 +140,6 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 - Tokens de reset em memória — dívida aceita nesta entrega.
 - `ConsolePasswordResetNotifier` disponível apenas fora de produção; `BrevoPasswordResetNotifier` acessa o provedor diretamente, sem fila.
 - Ausência de rate limiting em cadastro, login e recuperação de senha.
-- Ausência de proxy no gateway para as rotas de recuperação de senha (as páginas do web existem).
 - Ausência de validação externa de e-mail/CPF e de verificação de posse do e-mail.
 - JWTs antigos continuam válidos após a troca de senha até expirarem.
 - `AccountResponseDto` expõe `createAt` (grafia com typo) por compatibilidade com o frontend.
@@ -152,8 +149,6 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 ## Fora do Contas, mas impacta o fluxo
 
-- O gateway ainda não faz proxy de `POST /auth/forgot-password` e `POST /auth/reset-password`.
-- O frontend já possui as páginas `/forgot-password` e `/reset-password`; falta apenas o proxy no gateway.
 - O Serviço de Notificações e a fila da ADR-0012 existem; o caminho `queue` depende de broker real para entrega fora de dev/testes.
 - A revogação de JWTs após a troca de senha depende de coordenação com o API Gateway (ADR-0007).
 - As credenciais `BREVO_API_KEY`, `MAIL_FROM_EMAIL` e `MAIL_FROM_NAME` precisam ser provisionadas no ambiente de produção.
