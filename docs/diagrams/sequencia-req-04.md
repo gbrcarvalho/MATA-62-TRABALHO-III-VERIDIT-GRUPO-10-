@@ -4,12 +4,12 @@
 sequenceDiagram
     autonumber
     actor Cliente
-    participant Controller as AuthController
+    participant Controller as AuthController (gateway)
     participant Guard as AuthGuard
-    participant JWT as JwtService
-    participant Service as AuthService
-    participant Repository as TokenRepository
-    participant JSON as revoked-tokens.json
+    participant JWT as TokenVerificator
+    participant Service as LogoutService
+    participant Repository as RevokedTokenRepository
+    participant Store as InMemoryTokenRepository
 
     Cliente->>Controller: POST /auth/logout (Bearer JWT)
     Controller->>Guard: Validar token de acesso
@@ -21,8 +21,8 @@ sequenceDiagram
         Controller-->>Cliente: HTTP 401 Unauthorized
     else Token válido
         Guard->>Repository: isRevoked(jti)
-        Repository->>JSON: Consultar jti
-        JSON-->>Repository: Resultado da consulta
+        Repository->>Store: Consultar jti
+        Store-->>Repository: Resultado da consulta
         Repository-->>Guard: Revogado ou não
 
         alt Token já revogado
@@ -30,10 +30,10 @@ sequenceDiagram
             Controller-->>Cliente: HTTP 401 Unauthorized
         else Token ainda ativo
             Guard-->>Controller: Claims validados
-            Controller->>Service: logout(jti)
-            Service->>Repository: revoke(jti)
-            Repository->>JSON: Registrar jti como revogado
-            JSON-->>Repository: Confirmação da gravação
+            Controller->>Service: execute(jti, exp)
+            Service->>Repository: revoke(jti, exp)
+            Repository->>Store: Registrar jti como revogado
+            Store-->>Repository: Confirmação da gravação
             Repository-->>Service: Resultado da operação
 
             alt Falha ao persistir revogação

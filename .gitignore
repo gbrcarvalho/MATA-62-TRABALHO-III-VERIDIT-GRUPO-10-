@@ -5,10 +5,19 @@
 
 # Node.js / JavaScript / TypeScript
 node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 .pnp
 .pnp.*
 npm-debug.log*
+.pnpm-debug.log*
 yarn-debug.log*
+yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
@@ -46,6 +55,14 @@ secrets/
 .next/
 .vercel/
 .next-turbo/
+next-env.d.ts
+/out/
+
+# production
+/build
+
+# env files (can opt-in for committing if needed)
+.env*
 
 # Testes e cobertura
 coverage/
@@ -87,6 +104,7 @@ docker-compose.local.yml
 !.vscode/settings.json
 !.vscode/launch.json
 !.vscode/tasks.json
+.vscode/
 
 # Outras IDEs
 .idea/
@@ -107,6 +125,11 @@ $RECYCLE.BIN/
 *.zip
 *.heapprofile
 *.cpuprofile
+
+# Registros compartilhados gerados em runtime (Captura escreve, Registros lê)
+apps/records/database/records.json
+apps/records/database/records.json.tmp-*
+apps/capture/database/captures.json.tmp-*
 
 # Arquivos locais do projeto
 .local/

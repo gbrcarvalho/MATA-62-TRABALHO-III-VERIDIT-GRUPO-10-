@@ -8,5 +8,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    // `scratch/` is a local staging area and is not part of the build.
+    exclude: ['node_modules/**', 'dist/**', 'scratch/**'],
   },
 });

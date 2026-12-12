@@ -1,132 +1,152 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Serviço de Contas (accounts)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Serviço NestJS responsável pelo cadastro de usuários (REQ-01), login com emissão de JWT (REQ-03) e API de recuperação de senha (REQ-02). A validação do token, o logout e a revogação do `jti` ficam no API Gateway (ADR-0007). As páginas `/forgot-password` e `/reset-password` já existem no web; o que falta é o proxy dessas rotas no gateway.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Stack e organização
 
-## Description
+- NestJS 12, TypeScript 6, Vitest 4, ESM.
+- `src/domain/`: entidades, tipos, erros e portas abstratas.
+- `src/application/`: casos de uso (`CreateAccountService`, `LoginService`, `RequestPasswordResetService`, `ResetPasswordService`).
+- `src/infra/`: controllers, DTOs, repositório JSON, hasher, gerador de JWT, repositório/gerador/notificadores do reset, filtro e módulo.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Endpoints
 
-## Project setup
+| Método | Rota                    | Acesso  | Resposta                       |
+| ------ | ----------------------- | ------- | ------------------------------ |
+| `POST` | `/accounts`             | Público | `201` com `AccountResponseDto` |
+| `POST` | `/auth/login`           | Público | `200` com `AuthResponseDto`    |
+| `POST` | `/auth/forgot-password` | Público | `202` com mensagem genérica    |
+| `POST` | `/auth/reset-password`  | Público | `200` com mensagem de sucesso  |
 
-```bash
-$ pnpm install
+### Cadastro
+
+```http
+POST /accounts
+Content-Type: application/json
+
+{
+  "name": "Ana Silva",
+  "email": "ana@example.com",
+  "password": "Senha@123",
+  "cpf": "123.456.789-09",
+  "type": "COMMON"
+}
 ```
 
-## Compile and run the project
+O seed já contém `joao@example.com` e `maria@example.com`; use outro e-mail no cadastro para não receber `409`. Para `LAWYER`, envie também `oab`. A resposta não expõe `password` nem `passwordHash`.
 
-```bash
-# development
-$ pnpm run start
+A senha precisa ter entre 8 e 72 caracteres, com maiúscula, minúscula, número e símbolo. Senhas fracas respondem `422` com a lista de motivos. A senha é armazenada com bcrypt; a senha de demonstração `000000` do seed continua válida apenas como fixture.
 
-# watch mode
-$ pnpm run start:dev
+### Login
 
-# production mode
-$ pnpm run start:prod
+```http
+POST /auth/login
+Content-Type: application/json
+
+{
+  "email": "joao@example.com",
+  "password": "000000"
+}
 ```
 
-## Run tests
+A resposta contém `accessToken`, `tokenType`, `expiresIn` e os dados da conta em `accountResponseDto`.
 
-```bash
-# unit tests
-$ pnpm run test
+### Recuperação de senha
 
-# e2e tests
-$ pnpm run test:e2e
+Solicitar o link:
 
-# test coverage
-$ pnpm run test:cov
+```http
+POST /auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "joao@example.com"
+}
 ```
 
-## Deployment
+A resposta é sempre `202` com `{ "message": "If the email exists, a reset link has been sent." }`, exista ou não a conta — isso evita enumeração de e-mails. E-mail inválido responde `400`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+Trocar a senha:
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+```http
+POST /auth/reset-password
+Content-Type: application/json
 
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+{
+  "token": "<token recebido por e-mail>",
+  "password": "NovaSenha@456"
+}
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+A resposta é `200` com `{ "message": "Password updated successfully." }`. Token inválido/expirado responde `400` e senha fraca responde `422` com os motivos, sem consumir o token. O token é de uso único, guardado apenas como hash SHA-256 e expira em 1 hora; uma nova solicitação invalida o token anterior.
 
-## Observability
+A recuperação de senha tem três caminhos, escolhidos por `MAIL_PROVIDER`:
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+| Provedor  | Quando usar                                         | O que faz                                                                  |
+| --------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
+| `console` | Desenvolvimento local sem SMTP                      | Registra o link no log; proibido em produção.                              |
+| `brevo`   | Envio direto pela API do Brevo                      | Envia o e-mail sem passar pela fila; exige credenciais do Brevo.           |
+| `queue`   | Integração com o Serviço de Notificações (ADR-0012) | Publica uma `Message` na fila; o Notifications renderiza e envia por SMTP. |
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+Com `MAIL_PROVIDER=queue`, o `QueuePasswordResetNotifier` monta a mensagem com `buildPasswordResetMessage` (`@veridit/contracts`) e publica via `EmailQueuePublisher` (`@veridit/messaging`). O envio é assíncrono: o Contas não conhece SMTP nem o provedor de e-mail. Nos três casos a falha de envio não altera a resposta `202` genérica, e a fila não bloqueia o `202`.
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+O link aponta para `PASSWORD_RESET_URL` (padrão `http://localhost:3000/reset-password`). A página existe no web e as rotas são acessadas pelo gateway.
 
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+## Tipos de conta
+
+- `COMMON`: apenas os dados básicos.
+- `LAWYER`: exige `oab`.
+
+O registro declarativo fica em `src/domain/account-type.ts`. A entrada usa o nome do tipo e a resposta usa o código numérico.
+
+## Configuração
+
+Variáveis lidas pelo serviço:
+
+- `ACCOUNTS_SERVICE_PORT` (padrão `3001`)
+- `JWT_SECRET` (obrigatória, mínimo de 32 caracteres; vem do `.env` da raiz)
+- `JWT_EXPIRATION` (segundos; inteiro positivo, padrão `1200`)
+- `FRONTEND_URL` (CORS; padrão `http://localhost:3000`)
+- `NODE_ENV` (quando `production`, `MAIL_PROVIDER=console` falha no boot)
+- `MAIL_PROVIDER` (`console` é o padrão fora de produção; use `brevo` ou `queue` em produção)
+- `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` (obrigatórias quando `MAIL_PROVIDER=brevo`)
+- `PASSWORD_RESET_URL` (link do e-mail; padrão `http://localhost:3000/reset-password`)
+- `QUEUE_PROVIDER` (`memory`, `rabbitmq` ou `filesystem`; lida apenas quando `MAIL_PROVIDER=queue`; `memory` e `filesystem` são proibidos em produção)
+- `QUEUE_DIRECTORY` (spool do provider `filesystem`; use um caminho absoluto e o mesmo nos três serviços)
+- `QUEUE_POLL_INTERVAL_MS` (intervalo de polling do consumer `filesystem`, em ms; inteiro positivo, padrão `1000`)
+- `RABBITMQ_URL`, `RABBITMQ_EMAIL_EXCHANGE`, `RABBITMQ_EMAIL_QUEUE`, `RABBITMQ_EMAIL_ROUTING_KEY`, `RABBITMQ_PREFETCH` (transporte da fila quando `MAIL_PROVIDER=queue`)
+
+Os scripts de execução (`start`, `start:dev`, `start:debug` e `start:prod`) carregam `../../.env` e, opcionalmente, `apps/accounts/.env` para sobrescritas locais. Não duplique `JWT_SECRET` no `.env` do app.
+
+## Como rodar
 
 ```bash
-$ npx @nestjs/observe link
+pnpm install
+node ./scripts/create-env.cjs   # na raiz do monorepo
+pnpm --filter accounts start:dev
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
+## Testes
 
 ```bash
-$ pnpm install @nestjs/observe
+pnpm --filter accounts test
+pnpm --filter accounts test:e2e
+pnpm --filter accounts lint
+pnpm --filter accounts build
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+Os testes unitários cobrem a configuração de e-mail e o `QueuePasswordResetNotifier`; o e2e cobre o fluxo de reset, incluindo `MAIL_PROVIDER=queue` com publisher em memória e falha de publicação neutra.
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+## Dívidas conhecidas
 
-## Resources
+- Persistência mockada em `database/seed.json`, carregada em memória; contas criadas em runtime são perdidas ao reiniciar.
+- Senhas usam bcrypt (`BcryptPasswordHasher`); o seed de demonstração usa `joao@example.com` / `000000` como fixture.
+- A política de senha é aplicada no cadastro e no reset.
+- O login responde `200`.
+- Tokens de reset ficam em memória: são perdidos no restart e não são compartilhados entre instâncias.
+- JWTs emitidos antes da troca de senha continuam válidos até expirarem (20 min por padrão).
+- Não há rate limiting em `/auth/forgot-password` nem em `/auth/reset-password`.
+- O link de reset aponta para `/reset-password`; a página existe no web e o gateway faz proxy público de `/auth/forgot-password` e `/auth/reset-password`.
+- `AccountResponseDto` expõe `createAt` (grafia com typo) por compatibilidade com o frontend; a correção fica para a etapa de integração web.
 
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+O backlog completo de dívidas, prioridades e próximos passos está em [`PENDING.md`](./PENDING.md).

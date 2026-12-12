@@ -7,7 +7,14 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "oxlint ."
+    "lint": "oxlint .",
+    "start": "pnpm -r --parallel run start",
+    "dev": "pnpm build:packages && pnpm -r --parallel run start:dev",
+    "dev:packages": "pnpm -r --parallel --filter \"./packages/*\" run dev",
+    "build": "pnpm -r run build",
+    "build:packages": "pnpm -r --filter \"./packages/*\" run build",
+    "test": "pnpm build:packages && pnpm -r --parallel run test",
+    "test:e2e": "pnpm build:packages && pnpm -r --parallel run test:e2e"
   },
   "keywords": [],
   "author": "",

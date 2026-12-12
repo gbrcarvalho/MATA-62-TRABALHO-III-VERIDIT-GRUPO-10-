@@ -3,25 +3,26 @@
 ```mermaid
 flowchart TD
     A([Início]) --> B[Cliente envia POST /accounts]
-    B --> C[AccountsController recebe os dados]
-    C --> D[AccountsService valida os dados]
-    D --> E{Dados válidos?}
-    E -- Não --> F[Retorna HTTP 400]
-    F --> Z([Fim])
-    E -- Sim --> G{Tipo de usuário é advogado?}
-    G -- Sim --> H[Valida os dados da OAB]
-    H --> I{OAB válida?}
-    I -- Não --> F
-    I -- Sim --> J[AccountsRepository consulta e-mail e CPF]
-    G -- Não --> J
-    J --> K{E-mail ou CPF já cadastrado?}
-    K -- Sim --> L[Retorna HTTP 409]
-    L --> Z
-    K -- Não --> M[PasswordHash gera o hash da senha]
-    M --> N[AccountsRepository persiste a conta]
-    N --> O{Persistência concluída?}
-    O -- Não --> P[Retorna HTTP 500]
+    B --> C[ValidationPipe valida CreateAccountDto]
+    C --> D{Dados válidos?}
+    D -- Não --> E[Retorna HTTP 400]
+    E --> Z([Fim])
+    D -- Sim --> F[CreateAccountService busca conta por e-mail]
+    F --> G{E-mail já cadastrado?}
+    G -- Sim --> H[Retorna HTTP 409]
+    H --> Z
+    G -- Não --> I[CreateAccountService busca conta por CPF]
+    I --> J{CPF já cadastrado?}
+    J -- Sim --> H
+    J -- Não --> K{Atributos do tipo são válidos?}
+    K -- Não --> E
+    K -- Sim --> L[PasswordHasher gera o hash da senha]
+    L --> M[AccountRepository adiciona a conta em memória]
+    M --> N{Persistência concluída?}
+    N -- Não --> O[Retorna HTTP 500]
+    O --> Z
+    N -- Sim --> P[Retorna HTTP 201 Created]
     P --> Z
-    O -- Sim --> Q[Retorna HTTP 201 Created]
-    Q --> Z
 ```
+
+> A política de senha (`domain/password-policy.ts`) é aplicada no cadastro: senhas com menos de 8 ou mais de 72 caracteres, ou sem maiúscula, minúscula, número ou símbolo, respondem HTTP 422 com todos os motivos.

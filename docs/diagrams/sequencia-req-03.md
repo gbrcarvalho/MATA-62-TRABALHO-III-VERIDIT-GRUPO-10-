@@ -5,40 +5,40 @@ sequenceDiagram
     autonumber
     actor Cliente
     participant Controller as AuthController
-    participant Service as AuthService
-    participant Accounts as AccountsRepository
-    participant JSON as accounts.json
-    participant Hash as PasswordHash
-    participant JWT as JwtService
+    participant Service as LoginService
+    participant Accounts as AccountRepository
+    participant JSON as database/seed.json
+    participant Hasher as PasswordHasher
+    participant JWT as JwtTokenGeneratorService
 
     Cliente->>Controller: POST /auth/login (e-mail, senha)
-    Controller->>Service: login(credenciais)
-    Service->>Service: Validar os dados recebidos
-
+    Controller->>Controller: ValidationPipe valida LoginDto
     alt Dados inválidos
-        Service-->>Controller: Erro de validação
         Controller-->>Cliente: HTTP 400 Bad Request
     else Dados válidos
+        Controller->>Service: execute(credentials)
         Service->>Accounts: findByEmail(email)
         Accounts->>JSON: Consultar conta pelo e-mail
-        JSON-->>Accounts: Resultado da consulta
-        Accounts-->>Service: Conta encontrada ou não
+        JSON-->>Accounts: Conta encontrada ou não
+        Accounts-->>Service: Account ou undefined
 
         alt Conta não encontrada
-            Service-->>Controller: Credenciais inválidas
+            Service-->>Controller: InvalidCredentials
             Controller-->>Cliente: HTTP 401 Unauthorized
         else Conta encontrada
-            Service->>Hash: compare(senha, hashArmazenado)
-            Hash-->>Service: Resultado da comparação
+            Service->>Hasher: compare(password, passwordHash)
+            Hasher-->>Service: Resultado da comparação
             alt Senha incorreta
-                Service-->>Controller: Credenciais inválidas
+                Service-->>Controller: InvalidCredentials
                 Controller-->>Cliente: HTTP 401 Unauthorized
             else Senha correta
-                Service->>JWT: sign(sub, email, type, iat, exp, jti)
-                JWT-->>Service: JWT assinado
-                Service-->>Controller: Autenticação concluída + token
-                Controller-->>Cliente: HTTP 200 OK (JWT)
+                Service->>JWT: generate(userId, email, type)
+                JWT-->>Service: accessToken + expiresIn
+                Service-->>Controller: LoginResult
+                Controller-->>Cliente: HTTP 200 OK (AuthResponseDto)
             end
         end
     end
 ```
+
+> O login responde `200` (`@HttpCode(200)`).
