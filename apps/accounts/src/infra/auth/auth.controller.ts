@@ -4,9 +4,11 @@ import { accountResponseFrom } from '../account/account-response.dto.js';
 import { AuthResponseDto } from './auth-response.dto.js';
 import { LoginDto } from './login.dto.js';
 
+
 @Controller()
 export class AuthController {
-  constructor(private readonly loginService: LoginService) {}
+  constructor(private readonly loginService: LoginService,
+  ) {}
 
   @Post('auth/login')
   @HttpCode(200)
@@ -15,6 +17,8 @@ export class AuthController {
       email: dto.email,
       password: dto.password,
     });
+
+    
 
     return new AuthResponseDto(
       result.accessToken,
