@@ -112,7 +112,7 @@ Variáveis lidas pelo serviço:
 - `QUEUE_POLL_INTERVAL_MS` (intervalo de polling do consumer `filesystem`, em ms; inteiro positivo, padrão `1000`)
 - `RABBITMQ_URL`, `RABBITMQ_EMAIL_EXCHANGE`, `RABBITMQ_EMAIL_QUEUE`, `RABBITMQ_EMAIL_ROUTING_KEY`, `RABBITMQ_PREFETCH` (transporte da fila quando `QUEUE_PROVIDER=rabbitmq`)
 
-Os scripts de execução carregam `../../.env.global.dev` (compartilhado) e `.env.local.dev` deste app (privado). Não duplique `JWT_SECRET` no `.env.local.dev`.
+Os scripts de execução carregam `../../.env.global.dev` (compartilhado) e `.env.local.dev` deste app (privado). Para criar o local, copie `.env.local.dev.example`. Não duplique `JWT_SECRET` no `.env.local.dev`.
 
 ## Como rodar
 
