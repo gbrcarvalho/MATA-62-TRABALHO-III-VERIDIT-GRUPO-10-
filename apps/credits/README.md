@@ -131,12 +131,12 @@ ConfirmPaymentService
 
 ## Variáveis de Ambiente
 
-Os scripts de execução (`start`, `start:dev`, `start:debug` e `start:prod`) carregam primeiro o `.env` da raiz (`../../.env`) e depois o `.env` local de `apps/credits`, de modo que o arquivo local pode sobrescrever valores. `CREDITS_SERVICE_PORT` fica na raiz porque outros serviços também precisam conhecê-la; `RESERVATION_TTL_MINUTES` é exclusiva do Serviço de Créditos. Use o `env.example` da raiz e o `apps/credits/env.example` como referência para criar os arquivos locais.
+Os scripts de execução (`start`, `start:dev`, `start:debug` e `start:prod`) carregam primeiro o `.env.global.dev` da raiz (`../../.env.global.dev`) e depois o `.env.local.dev` de `apps/credits`, de modo que o arquivo local pode sobrescrever valores. `CREDITS_SERVICE_PORT`, a fila e o RabbitMQ ficam no global porque outros serviços também os usam. `RESERVATION_TTL_MINUTES` é exclusiva do Serviço de Créditos e fica no local. Para criar o arquivo local, copie `apps/credits/.env.local.dev.example` para `apps/credits/.env.local.dev`.
 
 | Variável                     | Padrão                      | Descrição                                                                                                   |
 | ---------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `CREDITS_SERVICE_PORT`       | `3003`                      | Porta em que a aplicação HTTP escuta (definida no `.env` da raiz)                                           |
-| `RESERVATION_TTL_MINUTES`    | `30`                        | Tempo de vida em minutos para expiração de reservas de crédito (definida no `.env` local de `apps/credits`) |
+| `CREDITS_SERVICE_PORT`       | `3003`                      | Porta em que a aplicação HTTP escuta (global, `.env.global.dev`)                                            |
+| `RESERVATION_TTL_MINUTES`    | `30`                        | Tempo de vida em minutos para expiração de reservas de crédito (local, `.env.local.dev`)                    |
 | `DB_PROVIDER`                | `inmemory`                  | Provedor de persistência (`inmemory` ou `postgres`); previsto para etapa futura                             |
 | `DATABASE_URL`               | —                           | URL de conexão com o PostgreSQL (schema `creditos`); previsto para etapa futura                             |
 | `QUEUE_PROVIDER`             | `memory`                    | Provedor de mensageria (`memory`, `rabbitmq` ou `filesystem`); `memory`/`filesystem` não são de produção    |
