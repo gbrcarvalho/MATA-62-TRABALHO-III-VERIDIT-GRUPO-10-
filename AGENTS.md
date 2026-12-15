@@ -174,11 +174,11 @@ Pré-requisitos: **Node.js LTS 26** e **pnpm 12.18.0**.
 
 ```bash
 pnpm install
-node ./scripts/create-env.cjs   # cria .env vazios na raiz e em apps/accounts (falha se já existirem)
+node ./scripts/create-env.cjs   # cria .env.global.dev na raiz e .env.local.dev em cada app (não sobrescreve)
 pnpm dev
 ```
 
-Depois de criar os arquivos, preencha `JWT_SECRET` no `.env` da raiz (mínimo de 32 caracteres); o gateway e o Serviço de Contas leem esse valor. Os `.env` de `apps/accounts` e `apps/credits` são opcionais e servem apenas para sobrescrever variáveis localmente. No Créditos, `CREDITS_SERVICE_PORT` fica no `.env` da raiz porque outros serviços também a leem, enquanto `RESERVATION_TTL_MINUTES` fica no `.env` local de `apps/credits`. Use `env.example` da raiz e `apps/credits/env.example` como referência para as demais variáveis.
+Depois de criar os arquivos, preencha `JWT_SECRET` no `.env.global.dev` da raiz (mínimo de 32 caracteres); o gateway e o Serviço de Contas leem esse valor. Os `.env.local.dev` de cada app guardam só as configurações privadas, com modelos em `apps/<app>/.env.local.dev.example`. Use `.env.global.dev.example` da raiz como referência para as variáveis compartilhadas.
 
 Portas padrão:
 
@@ -226,7 +226,7 @@ O `test:e2e` do gateway cobre health, login, cadastro, logout/revogação, proxy
 
 Para demonstrar a fila: `pnpm --filter notifications mail:dev` sobe o MailDev e [`infrastructure/rabbitmq/README.md`](infrastructure/rabbitmq/README.md) descreve broker, smoke test (`scripts/rabbitmq-smoke.mjs`) e a demo com Créditos/Contas publicando. Para a demo sem broker, use `QUEUE_PROVIDER=filesystem` com um `QUEUE_DIRECTORY` absoluto e igual nos três serviços (passo a passo no [`README` do Notifications](apps/notifications/README.md#filesystem-spool-local)).
 
-Variáveis de ambiente (ver `env.example`):
+Variáveis de ambiente (ver `.env.global.dev.example` e os `.env.local.dev.example` de cada app):
 
 - `ACCOUNTS_SERVICE_PORT`, `RECORDS_SERVICE_PORT`, `CREDITS_SERVICE_PORT`, `API_GATEWAY_SERVICE_PORT`
 - `FRONTEND_URL` (lida pelos serviços Nest para CORS)

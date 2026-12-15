@@ -93,7 +93,7 @@ Na raiz do repositório:
 pnpm install
 ```
 
-Crie `.env.global.dev` na raiz (use `env.example` como referência) e preencha `JWT_SECRET` com pelo menos 32 caracteres. Crie `apps/api-gateway/.env.local.dev` vazio, porque o `--env-file` falha se o arquivo não existir.
+Crie `.env.global.dev` na raiz (copie `.env.global.dev.example`) e preencha `JWT_SECRET` com pelo menos 32 caracteres. Crie `apps/api-gateway/.env.local.dev` vazio, porque o `--env-file` falha se o arquivo não existir.
 
 Para subir o gateway em modo de desenvolvimento:
 
