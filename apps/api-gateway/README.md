@@ -19,6 +19,7 @@ O frontend não é servido por este serviço; o Next.js roda separadamente na po
 - Mapeamento de erros do upstream para 502, 503 e 504.
 - Timeout configurável para chamadas aos serviços internos.
 - CORS configurável para o frontend.
+- Rate limit global por IP (`express-rate-limit`, 10 requisições por minuto), aplicado a todas as rotas.
 - Testes unitários e e2e com Vitest, Supertest e Nock.
 
 ## Arquitetura
@@ -66,7 +67,7 @@ A listagem de registros repassa os query params recebidos (`page`, `pageSize`, `
 
 ## Configuração
 
-As variáveis do gateway são carregadas do `.env` da raiz do monorepo. Use `env.example` como referência.
+O gateway carrega `../../.env.global.dev` (compartilhado) e `.env.local.dev` deste app (privado). Todas as variáveis abaixo são compartilhadas e ficam no global. O `.env.local.dev` deste app existe, mas está vazio: não há variáveis privadas do gateway no momento.
 
 | Variável                   | Padrão                  | Uso                                                         |
 | -------------------------- | ----------------------- | ----------------------------------------------------------- |
@@ -80,7 +81,7 @@ As variáveis do gateway são carregadas do `.env` da raiz do monorepo. Use `env
 | `FRONTEND_URL`             | `http://localhost:3000` | Origem permitida no CORS                                    |
 | `NEXT_PUBLIC_API_URL`      | `http://localhost:3009` | Lida pelo frontend, não pelo gateway                        |
 
-O gateway falha no boot se `JWT_SECRET` estiver ausente ou tiver menos de 32 caracteres. O mesmo valor deve existir no `.env` da raiz e em `apps/accounts/.env`.
+O gateway falha no boot se `JWT_SECRET` estiver ausente ou tiver menos de 32 caracteres. O valor vem do `.env.global.dev` e é o mesmo que o Serviço de Contas usa para assinar os tokens.
 
 ## Como rodar
 
@@ -90,10 +91,9 @@ Na raiz do repositório:
 
 ```bash
 pnpm install
-node ./scripts/create-env.cjs
 ```
 
-Depois de criar os arquivos, preencha `JWT_SECRET` no `.env` da raiz e em `apps/accounts/.env` com o mesmo valor.
+Crie `.env.global.dev` na raiz (use `env.example` como referência) e preencha `JWT_SECRET` com pelo menos 32 caracteres. Crie `apps/api-gateway/.env.local.dev` vazio, porque o `--env-file` falha se o arquivo não existir.
 
 Para subir o gateway em modo de desenvolvimento:
 
@@ -195,24 +195,29 @@ A suíte e2e usa Supertest e Nock para simular os upstreams, sem depender dos se
 
 ```text
 src/
-├── app.config.ts                  # Configuração de CORS
-├── main.ts                        # Bootstrap
+├── app.config.ts                  # Configuração de CORS (FRONTEND_URL)
+├── main.ts                        # Bootstrap, CORS e rate limit global
 ├── routes.ts                      # URLs dos serviços
 ├── application/
 │   └── logout.service.ts          # Revogação do token
 ├── domain/
 │   └── outbound-ports.ts          # Contratos de token e revogação
+├── mocks/
+│   └── mock-revoked-token.repository.ts  # Repositório fake usado pelos unitários
 └── infra/
-    ├── auth/                      # Controller, guard e verificação de JWT
+    ├── auth/                      # Controller, guard e controller de autenticação
     ├── capture/                   # Proxy de captura
     ├── credits/                   # Proxy de créditos e webhook de pagamento
     ├── records/                   # Proxy de registros
+    ├── in-memory-token-repository.ts  # Revogação de jti em memória
+    ├── token-verificator.service.ts   # Verificação do JWT (HS256)
     ├── gateway-exception.filter.ts
     ├── gateway.controller.ts
     └── gateway.module.ts
 test/
 ├── app.e2e-spec.ts
-└── upstream-errors.e2e-spec.ts
+├── upstream-errors.e2e-spec.ts
+└── upstream-timeout.e2e-spec.ts
 ```
 
 ## Limitações e pendências
@@ -223,7 +228,7 @@ Resumo:
 
 - Revogação de token em memória, perdida no restart e não compartilhada entre instâncias.
 - URLs dos upstreams fixas em `localhost`.
-- Sem rate limiting nas rotas de autenticação.
+- Rate limit global de 10 req/min por IP, sem limites específicos por rota (login, cadastro e proxies compartilham o mesmo limite).
 - Health check não verifica as dependências.
 - Sem observabilidade distribuída.
 - Sem retry nem circuit breaker.

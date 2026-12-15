@@ -1,6 +1,6 @@
 # Pendências — API Gateway
 
-Atualizado em 14/12/2026.
+Atualizado em 15/12/2026.
 
 Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas aceitas, melhorias operacionais e itens fora do escopo desta entrega.
 
@@ -24,11 +24,11 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 ### 3. Rate limiting
 
-**Situação atual:** não há limite de requisições em `POST /auth/login` nem em `POST /accounts`.
+**Situação atual:** `main.ts` aplica `express-rate-limit` global, com 10 requisições por minuto por IP, a todas as rotas, inclusive os proxies de registros, créditos e captura. Não há limites por rota. A dependência `@nestjs/throttler` está no `package.json` mas não é usada.
 
-**Impacto:** as rotas de autenticação ficam expostas a força bruta e abuso.
+**Impacto:** o limite é baixo para uso normal de registros e captura e não diferencia login de leitura. Atrás de um proxy reverso, todos os clientes podem parecer um único IP. O contador fica em memória, por instância.
 
-**Próximo passo:** avaliar `@nestjs/throttler` ou limite no proxy/reverse proxy, com regras específicas para login e cadastro.
+**Próximo passo:** definir limites por rota (mais restritos em login, cadastro e recuperação de senha; mais folgados nos proxies), configurar `trust proxy` no ambiente de deploy e remover a dependência não usada, ou usar `@nestjs/throttler` no lugar do `express-rate-limit`.
 
 ### 4. Endurecimento do JWT
 
@@ -50,11 +50,11 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 ### 6. CORS com múltiplas origens
 
-**Situação atual:** `FRONTEND_URL` aceita uma única origem.
+**Situação atual:** `FRONTEND_URL` aceita uma única origem, e a configuração de CORS está em dois lugares: `app.config.ts` (usa `FRONTEND_URL`) e `main.ts` (`enableCors` com `http://localhost:3000` fixo). Não está claro qual prevalece.
 
-**Impacto:** múltiplos frontends, previews ou ambientes exigem uma lista/regex.
+**Impacto:** múltiplos frontends, previews ou ambientes exigem uma lista/regex, e a origem fixa em `main.ts` ignora `FRONTEND_URL`.
 
-**Próximo passo:** aceitar uma lista de origens permitidas por ambiente.
+**Próximo passo:** remover a chamada fixa de `main.ts`, centralizar o CORS em `app.config.ts` e aceitar uma lista de origens permitidas por ambiente.
 
 ### 7. Observabilidade
 
