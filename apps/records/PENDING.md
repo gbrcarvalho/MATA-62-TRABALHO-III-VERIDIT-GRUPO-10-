@@ -1,46 +1,53 @@
 # Pendências — Serviço de Registros
 
-Este documento lista o que ainda falta para o Serviço de Registros operar de ponta a ponta em produção. Nesta fase, o serviço implementa apenas **REQ-12** (listar) e **REQ-13** (detalhar) sobre um seed JSON em memória.
+Atualizado em 14/12/2026.
+
+Este documento lista o que ainda falta para o Serviço de Registros operar de ponta a ponta em produção. O serviço implementa **REQ-12** (listar) e **REQ-13** (detalhar), somente leitura, sobre um arquivo JSON. Quem grava esse arquivo é o Serviço de Captura (desvio da ADR-006, ver `docs/desvios/DESVIO-ADR006-registros-compartilhado.md`).
 
 ---
 
 ## 1. Persistência real (PostgreSQL + Prisma)
 
-**Objetivo:** substituir o `JsonRecordsRepository` por persistência real no schema `registros`, conforme ADR-005 e ADR-006.
+**Objetivo:** substituir o `JsonRecordsRepository` por persistência real no schema `registros`, conforme ADR-005 e ADR-006. Enquanto isso não existir, o arquivo compartilhado com a Captura continua sendo um desvio.
 
-- Criar schema/modelo de `EvidenceRecord` no PostgreSQL.
+- Criar o modelo de `EvidenceRecord` no PostgreSQL.
 - Adicionar migrations em `database/migrations`.
 - Implementar `PrismaRecordsRepository` (ou equivalente) atrás da porta `RecordsRepository`.
-- Selecionar o provider por configuração (`DB_PROVIDER`), mantendo o mock para desenvolvimento e testes.
+- Selecionar o provider por configuração (`DB_PROVIDER`), mantendo o JSON para desenvolvimento e testes.
 - Garantir índices para `userId + startedAt` e `userId + status`, já que a listagem filtra por usuário/status e ordena por data.
-- Definir comportamento para paginação em banco (`LIMIT/OFFSET` ou cursor) sem carregar tudo em memória.
+- Definir a paginação em banco (`LIMIT/OFFSET` ou cursor) sem carregar tudo em memória.
+- Com banco real, a escrita passa a ser da Captura por contrato de dados (ou por evento), e o Registros deixa de compartilhar o arquivo.
 
-**Relacionado:** ADR-005, ADR-006.
+**Relacionado:** ADR-005, ADR-006, `docs/desvios/DESVIO-ADR006-registros-compartilhado.md`.
 
 ---
 
-## 2. Integração com captura e integridade
+## 2. Integração com a Captura e integridade
 
-**Objetivo:** os registros hoje são apenas fixtures. Eles precisam ser produzidos pelo fluxo real de captura.
+**Objetivo:** os registros são produzidos pelo fluxo de captura. Esse fluxo já existe, mas a integridade ainda não aparece no registro.
 
-- O `apps/capture` ainda não cria registros no Serviço de Registros.
-- Não há campos de hash, carimbo de tempo, assinatura ou referência ao artefato capturado.
-- A biblioteca compartilhada `packages/integrity` ainda está vazia.
-- O detalhe do registro (REQ-13) precisará expor/validar os dados de integridade quando a captura existir (ADR-009 e ADR-010).
-- Definir contrato interno entre captura e registros (HTTP ou evento) para criação do registro com status inicial `IN_PROGRESS` e atualização para `COMPLETED`/`FAILED`.
+- A Captura grava o registro no início (`status: 0`), na conclusão (`status: 1`) e na falha (`status: 2`), no arquivo `records.json` (ver `apps/capture/PENDING.md`).
+- O registro não carrega hash, assinatura nem referência ao artefato selado. O detalhe (REQ-13) não expõe esses dados, então não há como verificar a integridade a partir do Registros.
+- Definir o contrato de integridade do registro (campos de hash, carimbo de tempo, assinatura e nome do artefato) e expô-lo no detalhe.
+- Verificação de manifesto (`verifyManifest` de `@veridit/integrity`) não está disponível no Registros. Fica para REQ-14/REQ-15.
 
 **Relacionado:** ADR-009, ADR-010.
 
 ---
 
-## 3. Caminho do seed e resiliência do repositório
+## 3. Caminho dos arquivos e resiliência da leitura
 
-O `JsonRecordsRepository` lê `./database/seed.json` relativo ao diretório de execução:
+O `JsonRecordsRepository` relê o arquivo a cada consulta (sem cache de boot), com esta ordem:
 
-- Se o processo for iniciado de outro diretório, o arquivo não é encontrado e o repositório cai silenciosamente em lista vazia (`ENOENT -> []`).
-- O caminho pode ser resolvido com `import.meta.dirname` ou variável de ambiente.
-- O arquivo é carregado uma única vez no boot; não há recarga em runtime.
-- Não há validação do formato do seed; um JSON inválido quebra o boot.
+- `RECORDS_DB_PATH` (padrão `./database/records.json`);
+- se ele não existir, `RECORDS_SEED_PATH` (padrão `./database/seed.json`);
+- se nenhum existir, lista vazia.
+
+Pendências desse trecho:
+
+- Os padrões são relativos ao diretório de execução. Rodar fora de `apps/records` faz o arquivo não ser encontrado e a listagem volta vazia sem erro. Resolver com `import.meta.dirname` ou exigir o caminho absoluto por ambiente.
+- Não há validação do formato do arquivo. JSON inválido responde `503` em cada consulta, sem falha no boot, então o problema só aparece em tempo de uso.
+- Leitura com retry em `EPERM`/`EBUSY` (Windows, enquanto a Captura faz o rename). Se persistir, responde `503`.
 
 ---
 
@@ -52,7 +59,9 @@ O script `start:prod` está com a ordem incorreta do `--env-file`:
 "start:prod": "node dist/main --env-file=../../.env"
 ```
 
-O Node espera a flag antes do script (`node --env-file=../../.env dist/main`). Na prática, o `.env` da raiz não é carregado nesse script. Os scripts de desenvolvimento (`start`, `start:dev`, `start:debug`) usam `--env-file` corretamente via Nest CLI.
+O Node espera a flag antes do script. Corrigir para `node --env-file=../../.env dist/main`. Hoje o `.env` da raiz não é carregado por esse script. Os scripts de desenvolvimento (`start`, `start:dev`, `start:debug`) já usam `--env-file` corretamente via Nest CLI.
+
+Também não há `enableShutdownHooks()` em `src/main.ts`, diferente dos demais serviços.
 
 ---
 
@@ -62,14 +71,14 @@ O Node espera a flag antes do script (`node --env-file=../../.env dist/main`). N
 - `pageSize` aceita valores negativos; `pageSize=0` cai no padrão `10`.
 - `status` inválido é ignorado silenciosamente (sem `400`).
 - `status` numérico (`0`, `1`, `2`) não é interpretado; apenas os nomes do enum funcionam.
-- As mensagens de erro do `parseListRecordsQuery` (`InvalidRecordsQuery`) estão em português, mas o valor bruto da query não é validado com `class-validator`/Standard Schema; a validação é manual.
+- As mensagens de erro do `parseListRecordsQuery` (`InvalidRecordsQuery`) estão em português, mas a validação é manual, sem `class-validator` nem Standard Schema.
 - Não há limite máximo de `pageSize`.
 
 ---
 
 ## 6. Tipagem e formato dos dados
 
-- O seed usa `dataType` como strings (`"IMAGE"`, `"VIDEO"`), enquanto o enum TypeScript `DataType` é numérico. A interface `EvidenceRecord` declara `DataType[]`, mas o dado em runtime não segue esse tipo.
+- O seed usa `dataType` como strings (`"IMAGE"`, `"VIDEO"`), enquanto o enum TypeScript `DataType` é numérico. A Captura grava no mesmo formato (`["IMAGE"]` ou `["VIDEO"]`).
 - `startedAt` e `finishedAt` são strings livres; não há validação de ISO 8601 nem conversão para `Date`.
 - `finishedAt` ausente é representado por string vazia (`""`) na resposta, não por omissão do campo.
 - `status` no JSON é numérico; consumidores precisam conhecer o enum.
@@ -86,8 +95,11 @@ O Node espera a flag antes do script (`node --env-file=../../.env dist/main`). N
 
 ## 8. Testes
 
-- Os testes unitários cobrem os application services, o parser de query e o filtro de exceções; faltam testes unitários do `JsonRecordsRepository` e dos DTOs.
+- Os testes unitários cobrem os application services, o parser de query, o filtro de exceções e o `JsonRecordsRepository` (preferência por `records.json`, fallback para o seed e lista vazia sem arquivos).
+- Não há teste para `503` (falha persistente de leitura nem JSON inválido), nem para o retry em `EPERM`/`EBUSY`.
+- Faltam testes unitários dos DTOs.
 - Os testes e2e dependem do seed e do diretório `apps/records` como cwd.
+- Não há teste de leitura concorrente com a escrita da Captura (rename no Windows).
 - Não há testes de carga/performance para listagens grandes.
 - Não há testes de contrato compartilhados com o API Gateway ou o frontend.
 
@@ -95,4 +107,5 @@ O Node espera a flag antes do script (`node --env-file=../../.env dist/main`). N
 
 ## 9. Documentação do monorepo
 
-O `AGENTS.md` da raiz ainda descreve dívidas antigas (`_items`, paginação antes do filtro, `nOfIVideos`) que já foram corrigidas neste serviço. A documentação raiz deve ser atualizada em uma etapa de consolidação.
+- O `AGENTS.md` da raiz foi atualizado para o estado atual dos registros (leitura a cada consulta e escrita pela Captura). Manter alinhado quando o contrato mudar.
+- O `records.json` é ignorado pelo Git (`.gitignore`), assim como o seed não é alterado pela Captura.

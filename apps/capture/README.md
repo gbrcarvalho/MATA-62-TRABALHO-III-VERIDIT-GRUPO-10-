@@ -2,9 +2,9 @@
 
 Implementa REQ 08 (iniciar registro), REQ 09 (concluir gravação), REQ 10 (confirmar gravação por e-mail), REQ 11a (concluir captura de tela) e REQ 11b (confirmar captura de tela por e-mail).
 
-Escopo desta entrega: somente backend. Sem proxy no API Gateway e sem frontend. O serviço confia nos headers `X-User-Id`, `X-User-Email` e `X-User-Name`, que o gateway deverá injetar em uma entrega futura. Não exponha a porta publicamente antes disso.
+Escopo: backend, com proxy autenticado no API Gateway (`/captures`, injeção de `X-User-Id`, `X-User-Email` e `X-User-Name` a partir do token). O web não tem página própria de captura; a página de registros tem um botão que chama essas rotas. O serviço confia nos headers `X-User-*` e não deve ser exposto fora do gateway.
 
-Arquitetura: ports & adapters. `domain/` tem entidades e portas, `application/` tem os casos de uso e `infra/` tem os adaptadores (controllers, DTOs, motores, storage, gateways, registros e fila). Veja `docs/diagrams/uml-capture.md`.
+Arquitetura: ports & adapters. `domain/` tem entidades e portas, `application/` tem os casos de uso e `infra/` tem os adaptadores (controllers, DTOs, motores, storage, gateways, registros e fila). Veja `docs/diagrams/uml-capture.md`. Regras de trabalho estão em [`AGENTS.md`](AGENTS.md); pendências, desvios e itens fora do escopo estão em [`PENDING.md`](PENDING.md).
 
 ## Como rodar
 
@@ -18,8 +18,7 @@ Porta padrão: `3005` (`CAPTURE_SERVICE_PORT`). Os scripts de teste e build comp
 Para captura real com Chromium:
 
 ```bash
-pnpm --filter capture add playwright        # já vem como dependência
-pnpm --filter capture exec playwright install chromium
+pnpm --filter capture exec playwright install chromium   # o pacote playwright já é dependência
 CAPTURE_ENGINE=playwright pnpm --filter capture start:dev
 ```
 
@@ -74,7 +73,9 @@ PLAYWRIGHT_E2E=1 pnpm --filter capture test   # inclui o teste com Chromium real
 
 ## Dívidas
 
-- Sem proxy no API Gateway; os headers `X-User-*` são confiados.
+A lista completa, com prioridade e próximo passo, está em [`PENDING.md`](PENDING.md). Resumo:
+
+- Os headers `X-User-*` são confiados; o serviço depende do gateway para autenticação.
 - `records.json` é compartilhado com o Registros, o que desvia da ADR-006 (`docs/desvios/DESVIO-ADR006-registros-compartilhado.md`). Escala limitada a uma instância por host.
 - Reserva síncrona no início: sem Créditos, não há captura (`docs/desvios/DESVIO-ADR003-reserva-sincrona.md`).
 - Débito pode ficar pendente após a conclusão (`docs/desvios/DESVIO-ADR011-debito-pendente.md`).
@@ -83,3 +84,4 @@ PLAYWRIGHT_E2E=1 pnpm --filter capture test   # inclui o teste com Chromium real
 - Sem idempotência por `messageId` na fila nem DLQ no Capture (responsabilidade da fila e do Notificações).
 - Armazenamento local, não WORM real (S3/Object Lock).
 - Sem banco relacional; estado em JSON com escrita atômica e mutex em processo.
+- Motor de captura roda no mesmo processo da API, sem isolamento (ADR-010).

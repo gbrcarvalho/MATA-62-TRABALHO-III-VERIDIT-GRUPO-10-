@@ -1,6 +1,6 @@
 # Pendências — Serviço de Contas
 
-Atualizado em 05/12/2026.
+Atualizado em 14/12/2026.
 
 Este documento lista o que ainda falta no `apps/accounts`, separando dívidas aceitas, melhorias operacionais e itens fora do escopo desta entrega.
 
@@ -157,7 +157,7 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 - Cadastro de `COMMON` e `LAWYER` com bcrypt e política forte de senha (8–72 caracteres, maiúscula, minúscula, número e símbolo).
 - Normalização de e-mail e verificação de duplicidade local de e-mail e CPF.
-- Login com resposta `200`, JWT HS256, `jti`, `exp` e dados da conta sem expor senha ou hash.
+- Login com resposta `200`, JWT HS256 com `jti`, `exp` e claim `name` (além de `sub`, `email` e `type`), e dados da conta sem expor senha ou hash.
 - Recuperação de senha com solicitação `202` e confirmação `200`; `400` para token inválido/expirado e `422` para senha fraca.
 - Token de reset aleatório de 32 bytes, armazenado apenas como hash SHA-256, com TTL de 1 hora e uso único.
 - Invalidação do token anterior ao solicitar um novo link.
@@ -171,6 +171,6 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 1. Persistência real de contas e dos tokens de reset, com consumo atômico.
 2. Rate limiting e revogação de JWTs após troca de senha.
-3. Proxy no gateway e verificação externa de e-mail/CPF (as páginas do web já existem).
+3. Verificação externa de e-mail/CPF (o proxy no gateway e as páginas do web já existem).
 4. Retry/backoff e idempotência do envio por fila, além de observabilidade.
 5. Health check, CORS múltiplo, OpenAPI e lacunas de teste.

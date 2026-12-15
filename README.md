@@ -102,6 +102,8 @@ Status das implementações em relação às decisões arquiteturais (detalhes e
 
 ---
 
+As pendências que atravessam mais de um serviço (persistência, revogação de tokens, rate limiting, webhook de pagamento e fila em produção) estão em [PENDING.md](PENDING.md). Cada serviço mantém o seu `PENDING.md` em `apps/<serviço>/`.
+
 ## Componentes candidatos e implementação
 
 | Componente              | Responsabilidade                                               | Implementação nesta entrega                                                                                          |

@@ -1,8 +1,8 @@
 # Serviço de Registros — Veridit
 
-Serviço do ecossistema Veridit responsável por **listar os registros realizados pelo usuário** (REQ-12) e **disponibilizar os detalhes de um registro** (REQ-13). O serviço é somente de leitura: não cria registros, não executa captura e não produz artefatos de integridade.
+Serviço do ecossistema Veridit responsável por **listar os registros realizados pelo usuário** (REQ-12) e **disponibilizar os detalhes de um registro** (REQ-13). O serviço é somente de leitura: não grava registros, não executa captura e não produz artefatos de integridade. Quem grava os registros é o Serviço de Captura, no mesmo arquivo JSON (desvio da ADR-006).
 
-> **Escopo atual:** listagem e detalhe sobre um seed JSON carregado em memória, banco PostgreSQL ainda não faz parte desta entrega. Ver [PENDING.md](PENDING.md).
+> **Escopo atual:** listagem e detalhe sobre um arquivo JSON lido a cada consulta, sem banco PostgreSQL nesta entrega. Ver [PENDING.md](PENDING.md).
 
 ---
 
@@ -40,7 +40,8 @@ src/
 ├── app.module.ts
 └── main.ts
 
-database/seed.json                  # Dados mockados carregados no boot
+database/records.json               # Registros compartilhados com a Captura (lidos a cada consulta)
+database/seed.json                  # Seed de fallback quando records.json não existe
 test/                               # Testes e2e (Vitest + Supertest)
 ```
 
@@ -50,7 +51,7 @@ Fluxo de uma requisição:
 HTTP -> RecordsController
       -> ListRecordsService / GetRecordDetailService
       -> RecordsRepository (porta abstrata)
-      -> JsonRecordsRepository (seed em memória)
+      -> JsonRecordsRepository (relê records.json, ou o seed, a cada consulta)
 ```
 
 O `RecordsController` valida o header `X-User-Id`, converte a query HTTP e mapeia as entidades para DTOs. Os application services dependem apenas da porta `RecordsRepository`; o `JsonRecordsRepository` implementa a porta e concentra filtro, ordenação e paginação. Erros de domínio (`RecordNotFound`, `InvalidRecordsQuery`) são traduzidos para HTTP pelo `RecordsExceptionFilter`. O serviço **não valida JWT** — ele confia no `X-User-Id` injetado pelo API Gateway (ADR-007).
@@ -159,11 +160,12 @@ O API Gateway já expõe essas mesmas rotas e injeta o `X-User-Id` a partir do J
 
 ## Dados mockados
 
-O `JsonRecordsRepository` carrega `database/seed.json` no `onModuleInit` e mantém tudo em memória:
+O `JsonRecordsRepository` relê o arquivo a cada consulta, sem carregar nada no boot:
 
-- Não há escrita no arquivo.
-- Alterações em runtime não persistem entre reinícios.
-- O caminho é relativo ao diretório de execução (`./database/seed.json`).
+- Ordem de leitura: `RECORDS_DB_PATH` (padrão `./database/records.json`) e, se ele não existir, `RECORDS_SEED_PATH` (padrão `./database/seed.json`). Sem nenhum dos dois, a lista é vazia.
+- O Registros nunca grava. A Captura escreve em `records.json` (copy-on-first-write a partir do seed, que nunca é alterado).
+- Leitura com retry em `EPERM`/`EBUSY`; falha persistente ou JSON inválido responde `503`.
+- O caminho é relativo ao diretório de execução; rode via `pnpm --filter records ...` para que o cwd seja `apps/records`.
 - O seed atual tem dois registros do usuário de demonstração `25e74d09-a55e-4ac1-b12d-3e55ef92b034`.
 
 ---
@@ -205,7 +207,7 @@ Os scripts de desenvolvimento carregam `../../.env` (raiz). O serviço não lê 
 | Script                           | O que cobre                                                     |
 | -------------------------------- | --------------------------------------------------------------- |
 | `pnpm --filter records test:e2e` | 19 testes e2e de REQ-12/REQ-13 com `AppModule` real + fake repo |
-| `pnpm --filter records test`     | 10 testes unitários de services, parser e filtro                |
+| `pnpm --filter records test`     | 18 testes unitários de services, parser, filtro e repositório JSON |
 | `pnpm --filter records lint`     | Oxlint com type-aware em `src/` e `test/`                       |
 | `pnpm --filter records build`    | Build NestJS                                                    |
 
@@ -236,4 +238,4 @@ O teste híbrido usa o seed real para integração e um `FakeRecordsRepository` 
 
 ## Limitações conhecidas
 
-Consulte [PENDING.md](PENDING.md) para persistência real, integração com a captura, caminho do seed, validação de query e demais dívidas técnicas.
+Consulte [PENDING.md](PENDING.md) para persistência real, integridade no registro, caminho dos arquivos, `start:prod`, validação de query e demais dívidas técnicas.

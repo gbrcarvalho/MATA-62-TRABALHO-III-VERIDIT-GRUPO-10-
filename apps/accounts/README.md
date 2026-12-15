@@ -1,6 +1,6 @@
 # Serviço de Contas (accounts)
 
-Serviço NestJS responsável pelo cadastro de usuários (REQ-01), login com emissão de JWT (REQ-03) e API de recuperação de senha (REQ-02). A validação do token, o logout e a revogação do `jti` ficam no API Gateway (ADR-0007). As páginas `/forgot-password` e `/reset-password` já existem no web; o que falta é o proxy dessas rotas no gateway.
+Serviço NestJS responsável pelo cadastro de usuários (REQ-01), login com emissão de JWT (REQ-03) e API de recuperação de senha (REQ-02). A validação do token, o logout e a revogação do `jti` ficam no API Gateway (ADR-0007). As rotas de recuperação de senha já têm proxy público no gateway e as páginas `/forgot-password` e `/reset-password` existem no web.
 
 ## Stack e organização
 
@@ -49,7 +49,7 @@ Content-Type: application/json
 }
 ```
 
-A resposta contém `accessToken`, `tokenType`, `expiresIn` e os dados da conta em `accountResponseDto`.
+A resposta contém `accessToken`, `tokenType`, `expiresIn` e os dados da conta em `accountResponseDto`. O JWT inclui o claim `name`, que o gateway repassa à Captura como `X-User-Name`; tokens emitidos antes dessa mudança não têm o claim até o próximo login.
 
 ### Recuperação de senha
 

@@ -1,6 +1,6 @@
 # Pendências — API Gateway
 
-Atualizado em 04/12/2026.
+Atualizado em 14/12/2026.
 
 Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas aceitas, melhorias operacionais e itens fora do escopo desta entrega.
 
@@ -90,13 +90,7 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 ## Qualidade e testes
 
-### 11. E2E de timeout (504)
-
-**Situação atual:** o timeout é coberto por teste unitário do filtro; o e2e cobre indisponibilidade (503), mas não um upstream que fica pendurado até o timeout.
-
-**Próximo passo:** adicionar um e2e com servidor local que não responde, usando um `HTTP_TIMEOUT_MS` curto.
-
-### 12. Porta fixa no e2e de indisponibilidade
+### 11. Porta fixa no e2e de indisponibilidade
 
 **Situação atual:** `test/upstream-errors.e2e-spec.ts` usa a porta fixa `3999`.
 
@@ -104,19 +98,19 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 **Próximo passo:** obter uma porta livre dinamicamente antes de subir a aplicação de teste.
 
-### 13. Cobertura duplicada
+### 12. Cobertura duplicada
 
 **Situação atual:** `gateway.module.spec.ts` e `test/app.e2e-spec.ts` cobrem praticamente o mesmo fluxo de records.
 
 **Próximo passo:** manter unitários para regras e concentrar o fluxo HTTP completo no e2e, reduzindo duplicação.
 
-### 14. Higiene dos testes
+### 13. Higiene dos testes
 
 **Situação atual:** `gateway.module.spec.ts` usa `afterAll(() => app.close())` sem aguardar o fechamento e ainda mantém testes comentados de forgot/reset.
 
 **Próximo passo:** aguardar `app.close()` e decidir se os testes comentados serão removidos ou implementados junto da funcionalidade futura.
 
-### 15. Contrato OpenAPI
+### 14. Contrato OpenAPI
 
 **Situação atual:** as rotas são documentadas apenas no README e no código.
 
@@ -124,15 +118,12 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 ## Dívidas aceitas e itens fora de escopo
 
-- Limpeza dos endpoints legados `POST /auth/logout` e `POST /auth/verify` do Serviço de Contas.
 - Proxy de notificações — o serviço não expõe rotas públicas a encaminhar.
 - Migrations, banco PostgreSQL, fila e infraestrutura real — previstos nas ADRs, fora desta entrega.
 
 ## Fora do gateway, mas impacta o fluxo
 
-- O Serviço de Registros serializa `_items` em vez de `items`, enquanto o frontend espera `data.items`.
-- O frontend espera `id`, `createdAt`, `description` e `status` string; Registros devolve `recordId`, `startedAt` e `status` numérico.
-- A listagem de Registros pagina antes de filtrar por usuário/status e retorna `total` incorreto.
+- O frontend (`apps/web/src/services/records.ts`) aceita `items` ou `_items` e mapeia `recordId` para `id`. Ainda é preciso conferir `createdAt`, `description` e `status` string contra `startedAt` e `status` numérico de Registros.
 
 ## Já implementado
 
@@ -144,7 +135,7 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 - Repasse de query params da listagem.
 - Logout com revogação local do `jti`.
 - Validação local do JWT com HS256.
-- Mapeamento de erros: 4xx/5xx do upstream preservados, 503 para indisponibilidade, 504 para timeout e 502 para falhas sem resposta, com testes e2e para as rotas novas.
+- Mapeamento de erros: 4xx/5xx do upstream preservados, 503 para indisponibilidade, 504 para timeout e 502 para falhas sem resposta, com testes unitários e e2e (`test/upstream-timeout.e2e-spec.ts` e `test/upstream-errors.e2e-spec.ts`).
 - Timeout configurável por `HTTP_TIMEOUT_MS`.
 - CORS configurável por `FRONTEND_URL`.
 - Testes unitários e e2e do gateway.

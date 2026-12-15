@@ -35,6 +35,7 @@ Antes de implementar algo, consulte:
 - `docs/D1.md` e `docs/D2.md` — decisões sobre tipos de usuário e pacotes de créditos.
 - `docs/caracteristicas-gerais.md` — características de qualidade e por que importam.
 - `docs/diagrams/` — UML dos serviços e diagramas de fluxo/sequência por requisito.
+- `PENDING.md` da raiz (pendências transversais) e de cada serviço (`apps/*/PENDING.md`): backlog, dívidas e desvios. Atualize-os ao concluir ou mudar uma pendência.
 - `docs/CONTRIBUTING.md` — padrão de commits (Conventional Commits).
 
 Os PDFs em `docs/` (`components.pdf`, `accounts.pdf`, `capture.pdf`, `credits.pdf`) não são legíveis por todos os modelos; se precisar do conteúdo, peça ao usuário para convertê-los em texto.
@@ -61,11 +62,11 @@ Serviços e estado atual:
 | Serviço                   | Pasta                | Estado                                                                                                                                                                 |
 | ------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Contas                    | `apps/accounts`      | Implementado (REQ-01, 03); REQ-02 com proxy no gateway e páginas no web; bcrypt, política de senha, emite JWT com `name` e não valida token nem faz logout              |
-| Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13)                                                                                                                                 |
+| Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13); lê o JSON compartilhado com a Captura (desvio da ADR-006)                                                                                                                                 |
 | API Gateway               | `apps/api-gateway`   | Implementado (login, cadastro, logout, verificação local de JWT, proxy de records e health)                                                                            |
-| Frontend                  | `apps/web`           | Implementado para os requisitos atuais; páginas de créditos são estáticas                                                                                              |
+| Frontend                  | `apps/web`           | Implementado para os requisitos atuais; compra de créditos integrada ao gateway; captura disparada pela página de registros, sem tela própria                                                                                              |
 | Captura                   | `apps/capture`       | Implementado (REQ-08, 09, 10, 11a, 11b) no backend, com proxy no gateway; sem páginas no web; motor fake ou Playwright; créditos e registros com desvios documentados |
-| Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; com proxy no gateway, sem páginas no web                    |
+| Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; com proxy no gateway e páginas de compra no web          |
 | Notificações              | `apps/notifications` | Implementado (consumo e envio por SMTP); consumers RabbitMQ/filesystem/memory; producers de Créditos/Contas integrados; broker real e retry pendentes                  |
 | Biblioteca de Integridade | `packages/integrity` | Implementado — SHA-256, carimbo de tempo (`TimestampProvider`) e HMAC-SHA256 do manifesto, com portas e adaptadores                                                    |
 | Contratos compartilhados  | `packages/contracts` | Implementado — `Message`, `parseMessage`, builders e `escapeHtml`                                                                                                      |
@@ -313,7 +314,7 @@ pnpm --filter web add <pacote>
 
 O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007 (autenticação). No código:
 
-- A persistência é **mockada em JSON**: `apps/accounts/database/seed.json` e `apps/records/database/seed.json`. O antigo `apps/accounts/accounts.json` não era lido e foi removido.
+- A persistência é **mockada em JSON**: `apps/accounts/database/seed.json`. Registros lê `apps/records/database/records.json` (ou o seed), que a Captura também escreve. O antigo `apps/accounts/accounts.json` não era lido e foi removido.
 - O repositório de contas mantém os dados **em memória** após o boot; contas criadas em runtime são perdidas ao reiniciar. Não há escrita no arquivo.
 - O `PlaceholderPasswordHasher` foi substituído por `BcryptPasswordHasher`; o seed já usa hashes bcrypt. A senha de demonstração `joao@example.com` / `000000` continua válida como fixture.
 - `POST /auth/login` responde **200** (`@HttpCode(200)`).
@@ -324,16 +325,15 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - O webhook de pagamento (`POST /credits/webhooks/payment`) é público no gateway e não valida assinatura de provedor; a confirmação é idempotente, mas qualquer chamada direta é aceita até essa validação existir.
 - Tokens de reset ficam em memória (`InMemoryPasswordResetTokenRepository`): são perdidos no restart e não são compartilhados entre instâncias. Não há rate limiting em `forgot`/`reset` e JWTs emitidos antes da troca continuam válidos até expirarem.
 - O `ConsolePasswordResetNotifier` só pode ser usado fora de produção; em produção o boot falha se `MAIL_PROVIDER=console`, e `MAIL_PROVIDER=brevo` exige `BREVO_API_KEY`/`MAIL_FROM_*`. Com `MAIL_PROVIDER=queue`, o `QueuePasswordResetNotifier` publica a mensagem e o Serviço de Notificações entrega por SMTP (ADR-0012); `QUEUE_PROVIDER=memory` e `QUEUE_PROVIDER=filesystem` em produção falham no boot da fila.
-- O repositório de registros carrega o seed em memória; a paginação é feita antes do filtro por usuário/status e o `total` retornado é o tamanho da página filtrada. Ao mexer em REQ-12, alinhe com o diagrama (filtro antes de paginar, ordenação por `startedAt` decrescente e total correto).
-- A listagem do Serviço de Registros serializa `_items` em vez de `items` (o getter de `PaginatedResult` não entra no JSON), enquanto o frontend espera `data.items`. O gateway repassa o corpo como está; alinhar esse contrato em `apps/records`/`apps/web` numa etapa futura.
+- O repositório de registros relê o arquivo a cada consulta, sem cache de boot; a Captura escreve no mesmo arquivo (desvio da ADR-006). Ver `apps/records/PENDING.md`.
+- O frontend (`apps/web/src/services/records.ts`) aceita `items` ou `_items` e mapeia `recordId` para `id`. Os demais campos (`startedAt`, `status` numérico) ainda precisam ser conferidos com a tela de registros.
 - O gateway valida o JWT localmente e revoga tokens em memória. A lista de revogados é perdida no restart e não é compartilhada entre instâncias; isso é dívida técnica aceita por enquanto.
-- O `apps/api-gateway/src/routes.ts` ainda tem metadados mortos e comentários (ex.: `logout.gateway` aponta para `/auth/login`); limpar depois.
 - O gateway não retenta chamadas com falha. Falhas de conexão com o upstream respondem 503, timeouts respondem 504 e demais erros sem resposta 502; erros com resposta preservam o status original. O timeout é configurável por `HTTP_TIMEOUT_MS` (padrão 5000 ms).
 - O Serviço de Contas já foi limpo: não mantém `POST /auth/logout`, `POST /auth/verify`, `AuthGuard` nem repositório de revogação. Ele está organizado em `domain/`, `application/` e `infra/`, com portas abstratas e `class-validator`.
 - O `start:prod` do Serviço de Contas usa a ordem correta (`node --env-file=../../.env --env-file=.env dist/main`); o do gateway também (`node --env-file=../../.env dist/main`). `JWT_SECRET` vem do `.env` da raiz; o `.env` de `apps/accounts` só contém sobrescritas locais.
 - O Serviço de Créditos usa **repositórios e gateway de pagamento em memória**: compras, saldo e reservas são perdidos no restart. A fila usa o publisher compartilhado escolhido por `QUEUE_PROVIDER` (`memory`/`rabbitmq`/`filesystem`). Não há Prisma/PostgreSQL, RabbitMQ provisionado nem Mercado Pago reais; `DB_PROVIDER`, `PAYMENT_PROVIDER` e `MERCADOPAGO_*` ainda não são lidos.
 - O `RabbitMqEmailQueuePublisher` fica em `@veridit/messaging` e é selecionado por `QUEUE_PROVIDER=rabbitmq` em Créditos e Contas; com `memory`, as mensagens não são entregues. O `FilesystemEmailQueuePublisher` usa o mesmo pacote e grava no spool local (`QUEUE_DIRECTORY`) para demo sem broker.
-- O gateway já faz proxy das rotas de `credits` e de `captures`; o Serviço de Créditos confia no `X-User-Id` e não valida JWT. O frontend ainda não consome esses endpoints (páginas de créditos são estáticas).
+- O gateway já faz proxy das rotas de `credits` e de `captures`; o Serviço de Créditos confia no `X-User-Id` e não valida JWT. O frontend já consome as rotas de compra de créditos e de captura (esta última pelo botão da página de registros, sem tela própria de acompanhamento).
 - O webhook de pagamento do Créditos não valida assinatura; a confirmação é idempotente por `providerReference`, mas o gateway in-memory é quem gera `externalId` para testes. O `ConfirmPaymentService` credita o saldo e publica a mensagem de e-mail.
 - O scheduler de expiração de reservas roda a cada 5 minutos (`@nestjs/schedule`) e usa `RESERVATION_TTL_MINUTES` do `.env` local de `apps/credits` (padrão 30). `CREDITS_SERVICE_PORT` fica no `.env` da raiz porque outros serviços também a leem.
 - O Serviço de Créditos segue o padrão ESM do monorepo: imports relativos com `.js`, build via `pnpm --filter credits build` (`nest build`), e `start:prod` com `--env-file-if-exists=.env` para tolerar a ausência do `.env` local.

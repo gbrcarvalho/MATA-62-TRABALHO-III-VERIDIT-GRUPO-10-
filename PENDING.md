@@ -1,0 +1,109 @@
+# Pendências — Veridit (raiz)
+
+Atualizado em 14/12/2026.
+
+Este documento reúne as pendências que atravessam mais de um serviço. As pendências específicas de cada app estão no `PENDING.md` do próprio serviço (ver índice no fim). Quando um item aqui e um item de serviço tratarem do mesmo assunto, o serviço é a fonte de detalhe.
+
+## Prioridade alta
+
+### 1. Persistência real (ADR-0006)
+
+**Situação atual:** nenhum serviço usa banco real. Contas lê `database/seed.json` em memória; Créditos e Captura usam repositórios em memória ou JSON local; Registros lê `records.json`, que a Captura também escreve.
+
+**Impacto:** dados criados em runtime se perdem no restart. Não há transação entre serviços. O registro compartilhado (`apps/records/database/records.json`) é um desvio da ADR-006 (`docs/desvios/DESVIO-ADR006-registros-compartilhado.md`).
+
+**Próximo passo:** PostgreSQL com schemas por domínio (`contas`, `creditos`, `captura`, `registros`), migrations em `database/migrations` e grants separados. Começar pelo Contas e pelo Créditos, que hoje já têm portas.
+
+### 2. Revogação de JWT compartilhada e após troca de senha
+
+**Situação atual:** o gateway revoga `jti` em memória. JWTs emitidos antes de um reset de senha continuam válidos até o `exp` (20 minutos por padrão).
+
+**Impacto:** a revogação se perde no restart e não vale entre instâncias. Uma sessão comprometida segue válida após a troca de senha.
+
+**Próximo passo:** revogação em Redis ou banco, com TTL igual ao `exp`, e uma estratégia de invalidação por versão de token ou denylist, coordenada entre Contas e gateway (ADR-0007).
+
+### 3. Rate limiting
+
+**Situação atual:** não há limite em login, cadastro, recuperação de senha, compra de créditos, início de captura nem webhook.
+
+**Impacto:** força bruta em login, abuso de cadastro e de recuperação de senha, e criação de reservas e sessões de captura em excesso.
+
+**Próximo passo:** `@nestjs/throttler` ou limite no reverse proxy, com regras por IP e por e-mail/usuário. Começar pelo gateway, que é o ponto de entrada.
+
+### 4. Confiança nos headers de identidade
+
+**Situação atual:** Créditos, Registros e Captura confiam em `X-User-*`. O gateway injeta esses headers e descarta os enviados pelo cliente. Nenhum desses serviços valida JWT.
+
+**Impacto:** se algum deles ficar acessível fora do gateway (porta exposta), a identidade pode ser forjada.
+
+**Próximo passo:** rede interna no deploy (só o gateway exposto) e, se possível, verificação de origem nos serviços. Registrar isso na infraestrutura quando houver Docker ou nginx.
+
+### 5. Webhook de pagamento sem validação de origem
+
+**Situação atual:** `POST /credits/webhooks/payment` é público no gateway e não valida assinatura. Qualquer chamada com um `externalId` existente e não pago credita o saldo.
+
+**Impacto:** risco direto de crédito sem pagamento. É a pendência de maior impacto financeiro.
+
+**Próximo passo:** o plano está em `apps/credits/PENDING.md` (guard de assinatura, corpo bruto, consulta ao provedor e conferência de valor). Antes de produção, o endpoint não deve ser tratado como confiável.
+
+### 6. Integração real com Mercado Pago e RabbitMQ
+
+**Situação atual:** o pagamento usa `InMemoryPaymentGateway`. A fila usa `memory` por padrão; `rabbitmq` só funciona com broker provisionado, que não existe no repositório.
+
+**Impacto:** o fluxo de compra e de e-mail não funciona de ponta a ponta fora de desenvolvimento.
+
+**Próximo passo:** provisionar RabbitMQ (CloudAMQP ou local, ver `infrastructure/rabbitmq/README.md`) e implementar o adaptador do Mercado Pago em `apps/credits`.
+
+## Prioridade média
+
+### 7. Contrato entre frontend e serviços
+
+- O web aceita `items` ou `_items` e mapeia `recordId` para `id` em `apps/web/src/services/records.ts`. Os demais campos (`startedAt`, `status` numérico) ainda precisam ser conferidos com a tela.
+- `AccountResponseDto` expõe `createAt` (typo) por compatibilidade com o frontend. A correção depende de atualizar o web junto.
+- A captura não tem página própria no web. A página de registros tem um botão de simulação que chama `POST /captures` e `complete` pelo gateway, e não há tela de acompanhamento de captura nem tratamento dos estados `CAPTURING`, `INTERRUPTED` e `creditState` pendente.
+- Não há testes de contrato compartilhados entre gateway, web e serviços.
+
+### 8. Integridade e evidência
+
+- Carimbo de tempo local, sem RFC 3161 (`packages/integrity`).
+- Armazenamento write-once local, não WORM real (S3 com Object Lock). No Windows o `chmod` não tem efeito.
+- O registro compartilhado não tem campos de integridade, e o detalhe (REQ-13) não os expõe.
+- Rotação do `INTEGRITY_SIGNING_SECRET` não definida.
+
+### 9. Resiliência e fila
+
+- Retry com backoff, DLQ com reprocessamento e idempotência por `messageId` ficam no Serviço de Notificações (`apps/notifications/PENDING.md`).
+- Outbox transacional em Contas, Créditos e Captura para não perder mensagens após o commit.
+- Gateway sem retry nem circuit breaker (`apps/api-gateway/PENDING.md`).
+
+### 10. Operação e observabilidade
+
+- Health check de dependências (readiness) no gateway e em Contas, que ainda não expõe `GET /health`.
+- Request ID, logs estruturados e métricas. Não há correlação entre gateway e serviços.
+- Graceful shutdown (`app.enableShutdownHooks()`) não está habilitado no gateway nem no Registros (Contas, Créditos, Captura e Notificações já habilitam).
+- CORS aceita uma única origem (`FRONTEND_URL`).
+- `start:prod` do Registros ainda passa `--env-file` depois do script, então o `.env` da raiz não é carregado (`apps/records/PENDING.md`).
+
+### 11. Documentação e contratos
+
+- Contrato OpenAPI (`@nestjs/swagger`) não existe em nenhum serviço.
+- Os requisitos REQ-07 (confirmação de pagamento) e REQ-04 (logout) aparecem nos diagramas e nos READMEs, mas o status deles não está consolidado na tabela de requisitos do `AGENTS.md`.
+
+## Dívidas aceitas e itens fora de escopo
+
+- Banco PostgreSQL, migrations e infraestrutura (Docker, nginx, RabbitMQ provisionado) — previstos nas ADRs, fora desta entrega.
+- Desvios documentados em `docs/desvios/`: ADR-003 (reserva síncrona na captura), ADR-006 (registros compartilhados) e ADR-011 (débito pendente após a conclusão).
+- Verificação externa de e-mail e CPF no cadastro.
+- Relatórios, ZIP e verificação no Registros (REQ-14 e REQ-15).
+- Tipo de usuário `COMPANY` (D1).
+
+## Índice dos PENDING por serviço
+
+| Serviço      | Arquivo                                                          |
+| ------------ | ---------------------------------------------------------------- |
+| Contas       | [`apps/accounts/PENDING.md`](apps/accounts/PENDING.md)           |
+| Registros    | [`apps/records/PENDING.md`](apps/records/PENDING.md)             |
+| API Gateway  | [`apps/api-gateway/PENDING.md`](apps/api-gateway/PENDING.md)     |
+| Créditos     | [`apps/credits/PENDING.md`](apps/credits/PENDING.md)             |
+| Captura      | [`apps/capture/PENDING.md`](apps/capture/PENDING.md)             |
+| Notificações | [`apps/notifications/PENDING.md`](apps/notifications/PENDING.md) |
