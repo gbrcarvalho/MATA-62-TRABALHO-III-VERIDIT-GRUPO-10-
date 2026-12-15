@@ -90,10 +90,10 @@ type EmailMessage = {
 
 ## Execução
 
-O serviço lê `../../.env` (raiz) e, opcionalmente, `apps/notifications/.env`:
+Os scripts carregam `../../.env.global.dev` (compartilhado) e depois `.env.local.dev` (privado). Para criar o local, copie `.env.local.dev.example`:
 
 ```bash
-node ./scripts/create-env.cjs      # cria os .env base na raiz e em apps/accounts
+cp apps/notifications/.env.local.dev.example apps/notifications/.env.local.dev
 pnpm --filter notifications start:dev
 ```
 
@@ -115,25 +115,25 @@ pnpm --filter notifications mail:dev
 
 ## Configuração
 
-Ver [`env.example`](env.example). As principais variáveis:
+Variáveis compartilhadas (fila, RabbitMQ, portas e remetente) ficam em `.env.global.dev`, na raiz. As privadas do Notificações (`RABBITMQ_PREFETCH` e `SMTP_*`) ficam em `apps/notifications/.env.local.dev`, com modelo em `.env.local.dev.example`.
 
-| Variável                     | Padrão                      | Observação                                                     |
-| ---------------------------- | --------------------------- | -------------------------------------------------------------- |
-| `NOTIFICATIONS_SERVICE_PORT` | `3004`                      | Porta do health                                                |
-| `QUEUE_PROVIDER`             | `memory`                    | `memory`, `rabbitmq` ou `filesystem`                           |
-| `RABBITMQ_URL`               | —                           | Obrigatória com `rabbitmq`                                     |
-| `RABBITMQ_EMAIL_EXCHANGE`    | `veridit.notifications`     | Exchange `topic` durável                                       |
-| `RABBITMQ_EMAIL_QUEUE`       | `notifications.email`       | Fila durável                                                   |
-| `RABBITMQ_EMAIL_ROUTING_KEY` | `email.requested`           | Binding                                                        |
-| `RABBITMQ_PREFETCH`          | `1`                         | Inteiro positivo                                               |
-| `QUEUE_DIRECTORY`            | `<tmp>/veridit-email-queue` | Spool do `filesystem`; use absoluto e igual nos três serviços  |
-| `QUEUE_POLL_INTERVAL_MS`     | `1000`                      | Intervalo de polling do `filesystem`, em ms (inteiro positivo) |
-| `SMTP_HOST`                  | `localhost`                 | MailDev local                                                  |
-| `SMTP_PORT`                  | `1025`                      | Brevo: `587`                                                   |
-| `SMTP_SECURE`                | `false`                     | `true` para TLS direto                                         |
-| `SMTP_USER` / `SMTP_PASS`    | vazios                      | Obrigatórias em produção (Brevo)                               |
-| `MAIL_FROM_EMAIL`            | `no-reply@veridit.local`    | Remetente                                                      |
-| `MAIL_FROM_NAME`             | `Veridit`                   | Nome do remetente                                              |
+| Variável                     | Padrão                      | Arquivo | Observação                                                     |
+| ---------------------------- | --------------------------- | ------- | -------------------------------------------------------------- |
+| `NOTIFICATIONS_SERVICE_PORT` | `3004`                      | global  | Porta do health                                                |
+| `QUEUE_PROVIDER`             | `memory`                    | global  | `memory`, `rabbitmq` ou `filesystem`                           |
+| `RABBITMQ_URL`               | —                           | global  | Obrigatória com `rabbitmq`                                     |
+| `RABBITMQ_EMAIL_EXCHANGE`    | `veridit.notifications`     | global  | Exchange `topic` durável                                       |
+| `RABBITMQ_EMAIL_QUEUE`       | `notifications.email`       | global  | Fila durável                                                   |
+| `RABBITMQ_EMAIL_ROUTING_KEY` | `email.requested`           | global  | Binding                                                        |
+| `QUEUE_DIRECTORY`            | `<tmp>/veridit-email-queue` | global  | Spool do `filesystem`; use absoluto e igual nos três serviços  |
+| `QUEUE_POLL_INTERVAL_MS`     | `1000`                      | global  | Intervalo de polling do `filesystem`, em ms (inteiro positivo) |
+| `MAIL_FROM_EMAIL`            | `no-reply@veridit.local`    | global  | Remetente                                                      |
+| `MAIL_FROM_NAME`             | `Veridit`                   | global  | Nome do remetente                                              |
+| `RABBITMQ_PREFETCH`          | `1`                         | local   | Inteiro positivo                                               |
+| `SMTP_HOST`                  | `localhost`                 | local   | MailDev local                                                  |
+| `SMTP_PORT`                  | `1025`                      | local   | Brevo: `587`                                                   |
+| `SMTP_SECURE`                | `false`                     | local   | `true` para TLS direto                                         |
+| `SMTP_USER` / `SMTP_PASS`    | vazios                      | local   | Obrigatórias em produção (Brevo)                               |
 
 Guardas no boot:
 
