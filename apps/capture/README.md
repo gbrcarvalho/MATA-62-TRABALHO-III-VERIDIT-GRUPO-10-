@@ -26,7 +26,7 @@ CAPTURE_ENGINE=playwright pnpm --filter capture start:dev
 
 | Variável                                             | Padrão                             | Descrição                                                                  |
 | ---------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
-| `CAPTURE_SERVICE_PORT`                               | `3005`                             | Porta HTTP (fica no `.env` da raiz)                                        |
+| `CAPTURE_SERVICE_PORT`                               | `3005`                             | Porta HTTP (global, `.env.global.dev` da raiz)                             |
 | `CAPTURE_ENGINE`                                     | `fake`                             | `fake` (PNG 1×1 e MP4 sintético) ou `playwright`                           |
 | `CAPTURE_STORAGE_DIR`                                | `./storage`                        | Artefatos write-once em `captures/<id>/<arquivo>`                          |
 | `CAPTURE_DB_PATH`                                    | `./database/captures.json`         | Estado das capturas (próprio do serviço)                                   |
@@ -34,7 +34,7 @@ CAPTURE_ENGINE=playwright pnpm --filter capture start:dev
 | `CAPTURE_RECONCILE_INTERVAL_MINUTES`                 | `5`                                | Intervalo da reconciliação de créditos e registros                         |
 | `CAPTURE_ALLOW_PRIVATE_URLS`                         | `false`                            | Permite URLs locais ou privadas                                            |
 | `CREDITS_SERVICE_URL`                                | `http://localhost:3003`            | Serviço de Créditos                                                        |
-| `HTTP_TIMEOUT_MS`                                    | `5000`                             | Timeout das chamadas ao Créditos                                           |
+| `HTTP_TIMEOUT_MS`                                    | `5000`                             | Timeout das chamadas ao Créditos (global, compartilhado com o gateway)     |
 | `RECORDS_DB_PATH`                                    | `../records/database/records.json` | Arquivo de registros compartilhado (escrita)                               |
 | `RECORDS_SEED_PATH`                                  | `../records/database/seed.json`    | Seed usado na primeira escrita; nunca é alterado                           |
 | `INTEGRITY_SIGNING_SECRET`                           | —                                  | Segredo do HMAC (mínimo 32 caracteres; obrigatório em produção)            |

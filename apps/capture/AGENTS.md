@@ -49,7 +49,7 @@ src/
 - Adaptadores são escolhidos por configuração no `capture.module.ts` (`CAPTURE_ENGINE`, `QUEUE_PROVIDER` e similares).
 - Adaptadores em memória (`in-memory-*`) ficam em `infra/` e são usados nos testes via `overrideProvider`, sem lógica de negócio.
 - Serviços de aplicação lançam erros de domínio (`domain/errors.ts`); o `CaptureExceptionFilter` mapeia para HTTP. Não lance `HttpException` na camada de aplicação.
-- Não há `ConfigModule` nem `@nestjs/schedule`. O `.env` é carregado pelo `--env-file` e os schedulers usam `setInterval` com `unref` (`infra/schedulers/`).
+- Não há `ConfigModule` nem `@nestjs/schedule`. As variáveis vêm do `--env-file`: `../../.env.global.dev` (compartilhadas, como porta, segredo de integridade, fila, Registros e `HTTP_TIMEOUT_MS`) e `.env.local.dev` (privadas do Captura, com modelo em `.env.local.dev.example`). Os schedulers usam `setInterval` com `unref` (`infra/schedulers/`).
 
 ## 4. Regras de domínio e segurança
 
