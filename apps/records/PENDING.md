@@ -1,6 +1,6 @@
 # Pendências — Serviço de Registros
 
-Atualizado em 14/12/2026.
+Atualizado em 15/12/2026.
 
 Este documento lista o que ainda falta para o Serviço de Registros operar de ponta a ponta em produção. O serviço implementa **REQ-12** (listar) e **REQ-13** (detalhar), somente leitura, sobre um arquivo JSON. Quem grava esse arquivo é o Serviço de Captura (desvio da ADR-006, ver `docs/desvios/DESVIO-ADR006-registros-compartilhado.md`).
 
@@ -45,7 +45,7 @@ O `JsonRecordsRepository` relê o arquivo a cada consulta (sem cache de boot), c
 
 Pendências desse trecho:
 
-- Os padrões são relativos ao diretório de execução. Rodar fora de `apps/records` faz o arquivo não ser encontrado e a listagem volta vazia sem erro. Resolver com `import.meta.dirname` ou exigir o caminho absoluto por ambiente.
+- Os padrões são relativos ao diretório de execução. Rodar fora de `apps/records` faz o arquivo não ser encontrado e a listagem volta vazia sem erro. Com o `.env.global.dev`, `RECORDS_DB_PATH` e `RECORDS_SEED_PATH` já são caminhos absolutos, então o problema só aparece sem essas variáveis. Resolver com `import.meta.dirname` ou manter o caminho absoluto obrigatório.
 - Não há validação do formato do arquivo. JSON inválido responde `503` em cada consulta, sem falha no boot, então o problema só aparece em tempo de uso.
 - Leitura com retry em `EPERM`/`EBUSY` (Windows, enquanto a Captura faz o rename). Se persistir, responde `503`.
 

@@ -193,12 +193,14 @@ pnpm --filter records build
 
 ### Variáveis de ambiente
 
-| Variável               | Padrão                  | Uso                     |
-| ---------------------- | ----------------------- | ----------------------- |
-| `RECORDS_SERVICE_PORT` | `3002`                  | Porta HTTP do serviço   |
-| `FRONTEND_URL`         | `http://localhost:3000` | Origem liberada no CORS |
+| Variável               | Padrão                  | Arquivo | Uso                                                |
+| ---------------------- | ----------------------- | ------- | -------------------------------------------------- |
+| `RECORDS_SERVICE_PORT` | `3002`                  | global  | Porta HTTP do serviço                              |
+| `FRONTEND_URL`         | `http://localhost:3000` | global  | Origem liberada no CORS                            |
+| `RECORDS_DB_PATH`      | `./database/records.json` | global | Arquivo de registros lido (compartilhado com a Captura) |
+| `RECORDS_SEED_PATH`    | `./database/seed.json`  | global  | Seed usado quando o arquivo de registros não existe |
 
-Os scripts de desenvolvimento carregam `../../.env` (raiz). O serviço não lê `JWT_SECRET`; a autenticação é responsabilidade do gateway.
+Os scripts carregam `../../.env.global.dev` (compartilhado) e depois `.env.local.dev`, que hoje não tem variáveis privadas. O serviço não lê `JWT_SECRET`; a autenticação é responsabilidade do gateway.
 
 ---
 
