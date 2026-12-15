@@ -10,17 +10,14 @@ async function bootstrap() {
 
   const app = await NestFactory.create(GatewayModule);
 
-  // 1. Habilita o CORS para o frontend (que está na 3000)
-  app.enableCors({ origin: 'http://localhost:3000' });
+  const message = { statusCode: 429, message: 'Muitas requisições. Tente novamente em 1 minuto.' };
 
-  // Rate limit
   app.use(
-    rateLimit({
-      windowMs: 60 * 1000,
-      max: 10,
-      message: { statusCode: 429, message: 'Muitas requisições. Tente novamente em 1 minuto.' }
-    })
+    ['/auth/login', '/accounts', '/auth/forgot-password', '/auth/reset-password'],
+    rateLimit({ windowMs: 60 * 1000, limit: 10, message }),
   );
+
+  app.use(rateLimit({ windowMs: 60 * 1000, limit: 300, message }));
 
   configureApp(app);
 

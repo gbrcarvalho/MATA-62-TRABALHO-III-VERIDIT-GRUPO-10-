@@ -24,11 +24,11 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 ### 3. Rate limiting
 
-**Situação atual:** `main.ts` aplica `express-rate-limit` global, com 10 requisições por minuto por IP, a todas as rotas, inclusive os proxies de registros, créditos e captura. Não há limites por rota. A dependência `@nestjs/throttler` está no `package.json` mas não é usada.
+**Situação atual:** `main.ts` aplica `express-rate-limit` em dois níveis: 10 requisições por minuto por IP em `/auth/login`, `/accounts`, `/auth/forgot-password` e `/auth/reset-password`, e 300 por minuto por IP no restante. O contador fica em memória, por instância. A dependência `@nestjs/throttler`, que não era usada, foi removida.
 
-**Impacto:** o limite é baixo para uso normal de registros e captura e não diferencia login de leitura. Atrás de um proxy reverso, todos os clientes podem parecer um único IP. O contador fica em memória, por instância.
+**Impacto:** o limite do tráfego geral ainda é compartilhado por todos os proxies de um mesmo IP. Atrás de um proxy reverso, todos os clientes podem parecer um único IP, a menos que `trust proxy` esteja configurado. Os contadores não são compartilhados entre instâncias.
 
-**Próximo passo:** definir limites por rota (mais restritos em login, cadastro e recuperação de senha; mais folgados nos proxies), configurar `trust proxy` no ambiente de deploy e remover a dependência não usada, ou usar `@nestjs/throttler` no lugar do `express-rate-limit`.
+**Próximo passo:** configurar `trust proxy` no ambiente de deploy e, se houver mais de uma instância, mover o contador para um armazenamento compartilhado (Redis ou o proxy reverso).
 
 ### 4. Endurecimento do JWT
 
@@ -50,11 +50,11 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 ### 6. CORS com múltiplas origens
 
-**Situação atual:** `FRONTEND_URL` aceita uma única origem, e a configuração de CORS está em dois lugares: `app.config.ts` (usa `FRONTEND_URL`) e `main.ts` (`enableCors` com `http://localhost:3000` fixo). Não está claro qual prevalece.
+**Situação atual:** o CORS está centralizado em `app.config.ts` e usa `FRONTEND_URL` (uma única origem). A chamada fixa em `main.ts` foi removida.
 
-**Impacto:** múltiplos frontends, previews ou ambientes exigem uma lista/regex, e a origem fixa em `main.ts` ignora `FRONTEND_URL`.
+**Impacto:** múltiplos frontends, previews ou ambientes ainda exigem uma lista/regex.
 
-**Próximo passo:** remover a chamada fixa de `main.ts`, centralizar o CORS em `app.config.ts` e aceitar uma lista de origens permitidas por ambiente.
+**Próximo passo:** aceitar uma lista de origens permitidas por ambiente.
 
 ### 7. Observabilidade
 

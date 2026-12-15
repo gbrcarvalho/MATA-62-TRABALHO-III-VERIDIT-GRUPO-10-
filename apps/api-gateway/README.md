@@ -19,7 +19,7 @@ O frontend não é servido por este serviço; o Next.js roda separadamente na po
 - Mapeamento de erros do upstream para 502, 503 e 504.
 - Timeout configurável para chamadas aos serviços internos.
 - CORS configurável para o frontend.
-- Rate limit global por IP (`express-rate-limit`, 10 requisições por minuto), aplicado a todas as rotas.
+- Rate limit por IP (`express-rate-limit`): 10 requisições por minuto em login, cadastro e recuperação de senha, e 300 por minuto no restante.
 - Testes unitários e e2e com Vitest, Supertest e Nock.
 
 ## Arquitetura
@@ -228,7 +228,7 @@ Resumo:
 
 - Revogação de token em memória, perdida no restart e não compartilhada entre instâncias.
 - URLs dos upstreams fixas em `localhost`.
-- Rate limit global de 10 req/min por IP, sem limites específicos por rota (login, cadastro e proxies compartilham o mesmo limite).
+- Rate limit por IP em memória: a contagem é por instância e se perde no restart. Atrás de proxy reverso, é preciso configurar `trust proxy`.
 - Health check não verifica as dependências.
 - Sem observabilidade distribuída.
 - Sem retry nem circuit breaker.

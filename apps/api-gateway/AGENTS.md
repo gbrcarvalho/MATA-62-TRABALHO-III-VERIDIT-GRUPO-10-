@@ -83,7 +83,7 @@ src/
 - **Webhook de pagamento** (`POST /credits/webhooks/payment`) é público e não recebe headers de identidade. Não adicione `AuthGuard` nele.
 - **Token**: exige `sub`, `jti`, `exp` e `type` numérico. Esquema `Bearer` sem diferenciar maiúsculas/minúsculas. Token revogado responde `401`.
 - **Revogação**: `jti` em `InMemoryTokenRepository`. Perdida no restart e não compartilhada entre instâncias (dívida aceita, ver PENDING).
-- **Rate limit**: `express-rate-limit` global em `main.ts` (10 requisições por minuto por IP). Ele vale para todas as rotas; ao mudar o limite, considere também os proxies de registros e captura.
+- **Rate limit**: `express-rate-limit` em `main.ts`. Login, cadastro e recuperação de senha têm 10 requisições por minuto por IP; o restante tem 300 por minuto. Os contadores ficam em memória.
 - **Exposição**: o gateway é a única porta pública dos serviços de negócio. Os upstreams não devem ser expostos diretamente, porque confiam nos headers injetados.
 
 ### 5. Configuração
@@ -110,8 +110,8 @@ src/
 
 ### 8. Armadilhas conhecidas
 
-- O rate limit global de 10 req/min por IP afeta também os proxies. Em testes manuais com a web, é fácil atingir o limite.
-- CORS está configurado em dois lugares (`main.ts` com origem fixa e `app.config.ts` com `FRONTEND_URL`). Antes de mudar a origem permitida, confirme qual prevalece.
+- Atrás de proxy reverso, sem `trust proxy`, todos os clientes contam como um único IP no rate limit.
+- CORS é configurado só em `app.config.ts`, com `FRONTEND_URL`. Não reintroduza `enableCors` em `main.ts`.
 - As URLs dos upstreams são fixas em `localhost` (`routes.ts`). Em Docker ou outro host, o gateway não alcança os serviços sem mudança de código.
 - Os e2e usam portas fixas (`3996` a `3999`) em `upstream-errors` e `upstream-timeout`.
 - O `GET /health` responde apenas `{ health: 'ok' }`; não verifica os upstreams.
