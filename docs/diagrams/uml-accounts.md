@@ -177,10 +177,6 @@ classDiagram
         +send(message: PasswordResetMessage) void
     }
 
-    class BrevoPasswordResetNotifier {
-        +send(message: PasswordResetMessage) void
-    }
-
     class QueuePasswordResetNotifier {
         +send(message: PasswordResetMessage) void
     }
@@ -218,11 +214,7 @@ classDiagram
 
     class MailConfig {
         <<type>>
-        +provider: console|brevo|queue
         +passwordResetUrl: string
-        +brevoApiKey?: string
-        +mailFromEmail?: string
-        +mailFromName?: string
     }
 
     class AccountsExceptionFilter {
@@ -259,11 +251,9 @@ classDiagram
     InMemoryPasswordResetTokenRepository ..|> PasswordResetTokenRepository
     CryptoPasswordResetTokenGenerator ..|> PasswordResetTokenGenerator
     ConsolePasswordResetNotifier ..|> PasswordResetNotifier
-    BrevoPasswordResetNotifier ..|> PasswordResetNotifier
     QueuePasswordResetNotifier ..|> PasswordResetNotifier
 
     ConsolePasswordResetNotifier --> MailConfig
-    BrevoPasswordResetNotifier --> MailConfig
     QueuePasswordResetNotifier --> MailConfig
     QueuePasswordResetNotifier --> EmailQueuePublisher : publica
     QueuePasswordResetNotifier ..> buildPasswordResetMessage : monta mensagem
@@ -296,8 +286,8 @@ classDiagram
 9. Os DTOs de saída (`AccountResponseDto` e `AuthResponseDto`) são classes puras, apenas com dados, seguindo o padrão dos demais serviços.
 10. `POST /auth/login` responde `200` (`@HttpCode(200)`).
 11. A política de senha (`domain/password-policy.ts`) é aplicada no `CreateAccountService` e no `ResetPasswordService`; senhas fracas respondem HTTP 422 com todos os motivos.
-12. `MailConfig` seleciona o notificador: `MAIL_PROVIDER=console` apenas fora de produção, `MAIL_PROVIDER=brevo` com credenciais e `MAIL_PROVIDER=queue` para publicar na fila (ADR-0012). O `ConsolePasswordResetNotifier` registra o link no log; o `BrevoPasswordResetNotifier` envia por HTTP usando `fetch` nativo; o `QueuePasswordResetNotifier` monta a `Message` com `buildPasswordResetMessage` (`@veridit/contracts`) e publica via `EmailQueuePublisher` (`@veridit/messaging`). A configuração da fila (`loadEmailQueueConfig`) só é lida quando o provedor é `queue`, e um `EmailQueueLifecycle` fecha a conexão no shutdown.
+12. O notificador é escolhido em `accounts.module.ts` pelo `QUEUE_PROVIDER` (`@veridit/messaging`), sem variável própria: `memory` usa o `ConsolePasswordResetNotifier`, que escreve no log a `Message` que seria publicada; `rabbitmq` e `filesystem` usam o `QueuePasswordResetNotifier`, que publica via `EmailQueuePublisher` (ADR-0012). Os dois montam a `Message` com `buildPasswordResetMessage` (`@veridit/contracts`). Só nesse último caso o publisher e o `EmailQueueLifecycle` (que fecha a conexão no shutdown) são registrados.
 13. Os tokens de reset ficam em memória (`InMemoryPasswordResetTokenRepository`): são perdidos no restart e não são compartilhados entre instâncias. JWTs emitidos antes da troca de senha continuam válidos até expirarem.
 14. `POST /auth/forgot-password` responde `202` com mensagem genérica mesmo para e-mail inexistente ou falha do notificador; `POST /auth/reset-password` responde `200`, `400` para token inválido/expirado e `422` para senha fraca.
-15. Com `MAIL_PROVIDER=queue`, a falha de publicação é capturada pelo `RequestPasswordResetService` e registrada como `warn`; a resposta continua `202` e nenhum dado do e-mail/token vaza no log. `MAIL_PROVIDER=queue` + `QUEUE_PROVIDER=memory` em produção falha no boot da fila.
+15. Com `QUEUE_PROVIDER=rabbitmq` ou `filesystem`, a falha de publicação é capturada pelo `RequestPasswordResetService` e registrada como `warn`; a resposta continua `202` e nenhum dado do e-mail/token vaza no log. `QUEUE_PROVIDER=memory` em produção falha no boot da fila.
 16. O `EmailQueuePublisher` vem de `@veridit/messaging` e é escolhido por `QUEUE_PROVIDER` (`memory` ou `rabbitmq`); a `Message` e o `buildPasswordResetMessage` vêm de `@veridit/contracts`.

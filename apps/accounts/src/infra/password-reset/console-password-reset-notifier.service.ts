@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { buildPasswordResetMessage } from '@veridit/contracts';
 import { PasswordResetMessage } from '../../domain/password-reset.js';
 import { PasswordResetNotifier } from '../../domain/outbound-ports.js';
-import { buildPasswordResetLink } from './build-password-reset-link.js';
 import { MAIL_CONFIG } from './mail.config.js';
 import type { MailConfig } from './mail.config.js';
 
 /**
- * Notificador de desenvolvimento: escreve o link no log. O módulo impede o
- * uso deste provedor quando `NODE_ENV=production`.
+ * Usado quando `QUEUE_PROVIDER=memory`, que não entrega mensagens. Em vez de
+ * publicar, escreve no log a mensagem que seria publicada na fila.
  */
 @Injectable()
 export class ConsolePasswordResetNotifier implements PasswordResetNotifier {
@@ -16,8 +16,16 @@ export class ConsolePasswordResetNotifier implements PasswordResetNotifier {
   constructor(@Inject(MAIL_CONFIG) private readonly config: MailConfig) {}
 
   async send(message: PasswordResetMessage): Promise<void> {
-    const link = buildPasswordResetLink(this.config.passwordResetUrl, message.token);
+    const mail = buildPasswordResetMessage({
+      name: message.name,
+      email: message.to,
+      resetUrl: this.config.passwordResetUrl,
+      token: message.token,
+      expiresAt: message.expiresAt,
+    });
 
-    this.logger.log(`Password reset link for ${message.to}: ${link}`);
+    this.logger.log(
+      `Mensagem de redefinição de senha (não publicada, QUEUE_PROVIDER=memory): ${JSON.stringify(mail)}`,
+    );
   }
 }

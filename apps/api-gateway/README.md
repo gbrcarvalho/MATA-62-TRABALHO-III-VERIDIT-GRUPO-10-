@@ -117,7 +117,7 @@ pnpm --filter api-gateway build
 pnpm --filter api-gateway start:prod
 ```
 
-O `start:prod` carrega o `.env` da raiz via `node --env-file=../../.env dist/main`.
+O `start:prod` carrega `.env.global.dev` e `.env.local.dev` via `node --env-file=../../.env.global.dev --env-file=.env.local.dev dist/main`.
 
 ## Exemplos
 

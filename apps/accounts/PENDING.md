@@ -54,9 +54,9 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 ### 7. Operação da fila de e-mail em produção
 
-**Situação atual:** o caminho `MAIL_PROVIDER=queue` já está implementado: o `QueuePasswordResetNotifier` publica via `EmailQueuePublisher` e o Serviço de Notificações entrega por SMTP. A falha de publicação continua neutra para o cliente.
+**Situação atual:** com `QUEUE_PROVIDER=rabbitmq` ou `filesystem`, o `QueuePasswordResetNotifier` publica via `EmailQueuePublisher` e o Serviço de Notificações entrega por SMTP. A falha de publicação continua neutra para o cliente.
 
-**Impacto:** sem broker provisionado (`RABBITMQ_URL` + `QUEUE_PROVIDER=rabbitmq`), a fila fica em memória e não entrega. A publicação também é best-effort: não há retry/idempotência.
+**Impacto:** com `QUEUE_PROVIDER=memory` (padrão de desenvolvimento) a mensagem não é entregue, só escrita no log. Sem broker provisionado (`RABBITMQ_URL` + `QUEUE_PROVIDER=rabbitmq`), a entrega real depende do spool `filesystem`, que é demo local. A publicação também é best-effort: não há retry/idempotência.
 
 **Próximo passo:** provisionar RabbitMQ, configurar as variáveis e tratar retry/backoff e idempotência na Etapa E. Avaliar outbox para não perder a mensagem após o commit.
 
@@ -118,9 +118,9 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 ### 15. Teste de boot da configuração de e-mail
 
-**Situação atual:** `loadMailConfig` tem testes unitários para provider desconhecido, produção com `console` e credenciais Brevo ausentes.
+**Situação atual:** a seleção do notificador ocorre em `accounts.module.ts` a partir de `QUEUE_PROVIDER`. Há testes e2e que verificam o notificador escolhido para `memory` e para a fila, mas não há teste de boot para `QUEUE_PROVIDER=memory` com `NODE_ENV=production`.
 
-**Próximo passo:** adicionar um teste de composição do módulo que confirme que o boot falha com essas configurações inválidas, garantindo que a validação não seja contornada na inicialização.
+**Próximo passo:** adicionar um teste de composição que confirme que o boot falha nesse caso, garantindo que a validação não seja contornada na inicialização.
 
 ### 16. Concorrência no uso do token
 
@@ -138,7 +138,7 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 - Persistência mockada em `database/seed.json`, carregada em memória — dívida aceita nesta entrega.
 - Tokens de reset em memória — dívida aceita nesta entrega.
-- `ConsolePasswordResetNotifier` disponível apenas fora de produção; `BrevoPasswordResetNotifier` acessa o provedor diretamente, sem fila.
+- `ConsolePasswordResetNotifier` (usado com `QUEUE_PROVIDER=memory`) escreve o link e a mensagem no log, inclusive o token; `memory` é bloqueado em produção pelo módulo de fila.
 - Ausência de rate limiting em cadastro, login e recuperação de senha.
 - Ausência de validação externa de e-mail/CPF e de verificação de posse do e-mail.
 - JWTs antigos continuam válidos após a troca de senha até expirarem.
@@ -151,7 +151,7 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 - O Serviço de Notificações e a fila da ADR-0012 existem; o caminho `queue` depende de broker real para entrega fora de dev/testes.
 - A revogação de JWTs após a troca de senha depende de coordenação com o API Gateway (ADR-0007).
-- As credenciais `BREVO_API_KEY`, `MAIL_FROM_EMAIL` e `MAIL_FROM_NAME` precisam ser provisionadas no ambiente de produção.
+- O remetente (`MAIL_FROM_EMAIL` e `MAIL_FROM_NAME`) e o SMTP são responsabilidade do Serviço de Notificações.
 
 ## Já implementado
 
@@ -162,7 +162,7 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 - Token de reset aleatório de 32 bytes, armazenado apenas como hash SHA-256, com TTL de 1 hora e uso único.
 - Invalidação do token anterior ao solicitar um novo link.
 - Resposta genérica para e-mail inexistente e tolerância a falha do notifier.
-- Notificadores de console, Brevo e fila (`queue`) selecionados por `MAIL_PROVIDER`, com bloqueio de `console` em produção. O caminho de fila usa `buildPasswordResetMessage` e `EmailQueuePublisher`; `MAIL_PROVIDER=queue` exige `QUEUE_PROVIDER=rabbitmq` em produção.
+- Notificador escolhido por `QUEUE_PROVIDER`: `memory` imprime a mensagem no console; `rabbitmq` e `filesystem` publicam via `EmailQueuePublisher`. Ambos usam `buildPasswordResetMessage`. `memory` é bloqueado em produção.
 - Filtro global mapeando erros de domínio para `400`, `401`, `409` e `422`.
 - CORS configurável por `FRONTEND_URL` e carregamento do `.env` da raiz com sobrescrita local.
 - Testes unitários dos casos de uso e da infraestrutura de reset, além de e2e de cadastro, login, recuperação de senha e publicação na fila em memória (incluindo falha de publicação neutra).

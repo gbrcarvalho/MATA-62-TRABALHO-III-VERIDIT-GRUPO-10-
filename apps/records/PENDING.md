@@ -53,13 +53,7 @@ Pendências desse trecho:
 
 ## 4. Execução em produção
 
-O script `start:prod` está com a ordem incorreta do `--env-file`:
-
-```json
-"start:prod": "node dist/main --env-file=../../.env"
-```
-
-O Node espera a flag antes do script. Corrigir para `node --env-file=../../.env dist/main`. Hoje o `.env` da raiz não é carregado por esse script. Os scripts de desenvolvimento (`start`, `start:dev`, `start:debug`) já usam `--env-file` corretamente via Nest CLI.
+Resolvido na migração para `.env.global.dev` e `.env.local.dev`: o `start:prod` agora é `node --env-file=../../.env.global.dev --env-file=.env.local.dev dist/main`, com a flag antes do script.
 
 Também não há `enableShutdownHooks()` em `src/main.ts`, diferente dos demais serviços.
 

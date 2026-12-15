@@ -10,7 +10,6 @@ export default defineConfig({
     env: {
       JWT_SECRET: 'segredo-apenas-para-testes-e2e-0123456789',
       JWT_EXPIRATION: '1200',
-      MAIL_PROVIDER: 'console',
       PASSWORD_RESET_URL: 'http://localhost:3000/reset-password',
     },
   },

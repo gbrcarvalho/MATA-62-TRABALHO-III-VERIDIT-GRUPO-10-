@@ -23,11 +23,11 @@ Mensagens rejeitadas com `nack(msg, false, false)` (payload inválido ou falha n
 | Produtor                             | Evento                                        | Configuração                                      |
 | ------------------------------------ | --------------------------------------------- | ------------------------------------------------- |
 | Créditos                             | Confirmação de compra no webhook de pagamento | `QUEUE_PROVIDER=rabbitmq` no `.env` da raiz       |
-| Contas                               | Reset de senha                                | `MAIL_PROVIDER=queue` + `QUEUE_PROVIDER=rabbitmq` |
+| Contas                               | Reset de senha                                | `QUEUE_PROVIDER=rabbitmq`                         |
 | Captura                              | Conclusão de gravação ou captura de tela      | `buildCaptureEmail` + `EmailQueuePublisher`       |
 | Smoke (`scripts/rabbitmq-smoke.mjs`) | Mensagem de exemplo para validar a topologia  | `QUEUE_PROVIDER=rabbitmq`                         |
 
-`MAIL_PROVIDER=queue` só existe no Serviço de Contas; Créditos sempre publica quando confirma um pagamento.
+O Serviço de Contas publica o reset de senha com `QUEUE_PROVIDER=rabbitmq`; com `memory` ele apenas imprime a mensagem no console. Créditos sempre publica quando confirma um pagamento.
 
 ## Variáveis
 
@@ -94,15 +94,15 @@ pnpm --filter notifications mail:dev
 pnpm --filter notifications start:dev
 
 # terminal 3 — publica a mensagem de exemplo
-node --env-file=.env scripts/rabbitmq-smoke.mjs
+node --env-file=.env.global.dev scripts/rabbitmq-smoke.mjs
 
 # exercita a DLQ: o consumer rejeita o payload e a mensagem cai em notifications.email.dlq
-node --env-file=.env scripts/rabbitmq-smoke.mjs --invalid
+node --env-file=.env.global.dev scripts/rabbitmq-smoke.mjs --invalid
 ```
 
 Em vez do smoke, o terminal 3 pode subir um produtor real.
 
-**Contas (reset de senha)** — exige `MAIL_PROVIDER=queue`:
+**Contas (reset de senha)** — exige `QUEUE_PROVIDER=rabbitmq` (ou `filesystem`):
 
 ```bash
 pnpm --filter accounts start:dev

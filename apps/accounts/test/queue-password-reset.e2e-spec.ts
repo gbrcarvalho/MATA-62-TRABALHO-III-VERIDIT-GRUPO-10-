@@ -9,9 +9,9 @@ import { AccountRepository } from '../src/domain/outbound-ports.js';
 import { PASSWORD_RESET_REQUESTED_MESSAGE } from '../src/infra/password-reset/password-reset.controller.js';
 import { FakeAccountsRepository } from './mock/fake-accounts.repository.js';
 
-// O módulo lê a configuração no import; defina o ambiente antes de carregá-lo.
-process.env.MAIL_PROVIDER = 'queue';
-process.env.QUEUE_PROVIDER = 'memory';
+// O módulo lê a configuração no import. Qualquer provider que publica na fila
+// serve; o publisher é substituído abaixo por um em memória, sem gravar em disco.
+process.env.QUEUE_PROVIDER = 'filesystem';
 
 const validCommon = (email: string) => ({
   name: 'Maria Silva',
@@ -28,16 +28,17 @@ describe('Password reset via queue (e2e)', () => {
 
   beforeAll(async () => {
     const { AccountsModule } = await import('../src/infra/accounts.module.js');
+    publisher = new InMemoryEmailQueuePublisher({ warn: () => undefined });
 
     const moduleRef = await Test.createTestingModule({ imports: [AccountsModule] })
       .overrideProvider(AccountRepository)
       .useValue(accountsRepository)
+      .overrideProvider(EmailQueuePublisher)
+      .useValue(publisher)
       .compile();
 
     app = moduleRef.createNestApplication();
     await app.init();
-
-    publisher = app.get(EmailQueuePublisher) as InMemoryEmailQueuePublisher;
   });
 
   beforeEach(() => {

@@ -24,7 +24,6 @@ import { AuthController } from './auth/auth.controller.js';
 import { JwtTokenGeneratorService } from './auth/jwt-token-generator.service.js';
 import { JWT_CONFIG, loadJwtConfig } from './auth/jwt.config.js';
 import { AccountsExceptionFilter } from './filters/accounts-exception.filter.js';
-import { BrevoPasswordResetNotifier } from './password-reset/brevo-password-reset-notifier.service.js';
 import { ConsolePasswordResetNotifier } from './password-reset/console-password-reset-notifier.service.js';
 import { CryptoPasswordResetTokenGenerator } from './password-reset/crypto-password-reset-token-generator.service.js';
 import { EmailQueueLifecycle } from './password-reset/email-queue.lifecycle.js';
@@ -37,19 +36,15 @@ import { BcryptPasswordHasher } from './security/bcrypt-password-hasher.service.
 
 const jwtConfig = loadJwtConfig();
 const mailConfig = loadMailConfig();
-const queueConfig = mailConfig.provider === 'queue' ? loadEmailQueueConfig() : undefined;
+const emailQueueConfig = loadEmailQueueConfig();
+const publishesToQueue = emailQueueConfig.provider !== 'memory';
 
 const passwordResetNotifierProvider: Provider = {
   provide: PasswordResetNotifier,
-  useClass:
-    mailConfig.provider === 'brevo'
-      ? BrevoPasswordResetNotifier
-      : mailConfig.provider === 'queue'
-        ? QueuePasswordResetNotifier
-        : ConsolePasswordResetNotifier,
+  useClass: publishesToQueue ? QueuePasswordResetNotifier : ConsolePasswordResetNotifier,
 };
 
-const emailQueueProviders = queueConfig ? buildEmailQueueProviders(queueConfig) : [];
+const emailQueueProviders = publishesToQueue ? buildEmailQueueProviders(emailQueueConfig) : [];
 
 @Module({
   imports: [

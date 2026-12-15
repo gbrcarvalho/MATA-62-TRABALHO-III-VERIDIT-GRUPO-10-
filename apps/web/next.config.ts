@@ -1,11 +1,16 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
 import { loadEnvConfig } from '@next/env';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-loadEnvConfig(resolve(import.meta.dirname, '../../'));
+const rootDir = resolve(import.meta.dirname, '../../');
+const globalEnvFile = resolve(rootDir, '.env.global.dev');
 
-const nextConfig: NextConfig = {
-  /* config options here */
-};
+if (existsSync(globalEnvFile)) {
+  process.loadEnvFile(globalEnvFile);
+}
+loadEnvConfig(rootDir);
+
+const nextConfig: NextConfig = {/* config options here */};
 
 export default nextConfig;

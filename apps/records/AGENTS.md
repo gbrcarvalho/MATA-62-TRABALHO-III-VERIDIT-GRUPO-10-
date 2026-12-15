@@ -98,7 +98,7 @@ Ao alterar contratos, filtros, paginação ou erros, atualize `README.md`, `PEND
 
 ### Armadilhas conhecidas
 
-- `start:prod` está com `node dist/main --env-file=../../.env`; o Node espera `node --env-file=../../.env dist/main`.
+- Os scripts carregam `../../.env.global.dev` e `.env.local.dev`, com `start:prod` no formato `node --env-file=... dist/main`.
 - A validação de query não rejeita `page=0`, páginas negativas ou `pageSize` negativo.
 - O serviço não deve ser exposto diretamente: qualquer cliente poderia falsificar `X-User-Id`.
 - O arquivo de registros não é validado no boot; JSON inválido responde `503` em cada consulta até ser corrigido.

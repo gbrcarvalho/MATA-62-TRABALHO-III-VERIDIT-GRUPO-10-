@@ -5,7 +5,7 @@
  *
  * Uso:
  *   pnpm build:packages
- *   node --env-file=.env scripts/rabbitmq-smoke.mjs [--to=email] [--invalid]
+ *   node --env-file=.env.global.dev scripts/rabbitmq-smoke.mjs [--to=email] [--invalid]
  *
  * Requer QUEUE_PROVIDER=rabbitmq e RABBITMQ_URL no ambiente/.env.
  * Use --invalid para publicar um payload incompleto e conferir a DLQ depois
@@ -77,7 +77,7 @@ function printPublished(config, message) {
 }
 
 function printUsage() {
-  console.log(`Uso: node --env-file=.env scripts/rabbitmq-smoke.mjs [opções]
+  console.log(`Uso: node --env-file=.env.global.dev scripts/rabbitmq-smoke.mjs [opções]
 
 Opções:
   --to=<email>   Destinatário da mensagem de exemplo (padrão: ${to})

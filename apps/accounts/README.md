@@ -80,15 +80,14 @@ Content-Type: application/json
 
 A resposta é `200` com `{ "message": "Password updated successfully." }`. Token inválido/expirado responde `400` e senha fraca responde `422` com os motivos, sem consumir o token. O token é de uso único, guardado apenas como hash SHA-256 e expira em 1 hora; uma nova solicitação invalida o token anterior.
 
-A recuperação de senha tem três caminhos, escolhidos por `MAIL_PROVIDER`:
+A recuperação de senha não envia e-mail diretamente. O notificador é escolhido pelo `QUEUE_PROVIDER` (`@veridit/messaging`):
 
-| Provedor  | Quando usar                                         | O que faz                                                                  |
-| --------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
-| `console` | Desenvolvimento local sem SMTP                      | Registra o link no log; proibido em produção.                              |
-| `brevo`   | Envio direto pela API do Brevo                      | Envia o e-mail sem passar pela fila; exige credenciais do Brevo.           |
-| `queue`   | Integração com o Serviço de Notificações (ADR-0012) | Publica uma `Message` na fila; o Notifications renderiza e envia por SMTP. |
+| `QUEUE_PROVIDER`         | Quando usar                                          | O que faz                                                                                  |
+| ------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `memory` (padrão)        | Desenvolvimento local e testes, sem broker           | `ConsolePasswordResetNotifier` escreve no log a `Message` que seria publicada; não entrega. |
+| `rabbitmq` / `filesystem` | Integração com o Serviço de Notificações (ADR-0012) | `QueuePasswordResetNotifier` publica a `Message` via `EmailQueuePublisher`; o Notifications envia por SMTP. |
 
-Com `MAIL_PROVIDER=queue`, o `QueuePasswordResetNotifier` monta a mensagem com `buildPasswordResetMessage` (`@veridit/contracts`) e publica via `EmailQueuePublisher` (`@veridit/messaging`). O envio é assíncrono: o Contas não conhece SMTP nem o provedor de e-mail. Nos três casos a falha de envio não altera a resposta `202` genérica, e a fila não bloqueia o `202`.
+A `Message` é montada com `buildPasswordResetMessage` (`@veridit/contracts`) nos dois casos. Em produção `memory` é bloqueado pelo `loadEmailQueueConfig`, então o console não é usado fora de desenvolvimento. O envio é assíncrono: a falha de publicação não altera a resposta `202` genérica.
 
 O link aponta para `PASSWORD_RESET_URL` (padrão `http://localhost:3000/reset-password`). A página existe no web e as rotas são acessadas pelo gateway.
 
@@ -107,16 +106,13 @@ Variáveis lidas pelo serviço:
 - `JWT_SECRET` (obrigatória, mínimo de 32 caracteres; vem do `.env` da raiz)
 - `JWT_EXPIRATION` (segundos; inteiro positivo, padrão `1200`)
 - `FRONTEND_URL` (CORS; padrão `http://localhost:3000`)
-- `NODE_ENV` (quando `production`, `MAIL_PROVIDER=console` falha no boot)
-- `MAIL_PROVIDER` (`console` é o padrão fora de produção; use `brevo` ou `queue` em produção)
-- `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` (obrigatórias quando `MAIL_PROVIDER=brevo`)
-- `PASSWORD_RESET_URL` (link do e-mail; padrão `http://localhost:3000/reset-password`)
-- `QUEUE_PROVIDER` (`memory`, `rabbitmq` ou `filesystem`; lida apenas quando `MAIL_PROVIDER=queue`; `memory` e `filesystem` são proibidos em produção)
+- `PASSWORD_RESET_URL` (link do e-mail; padrão `http://localhost:3000/reset-password`; vem do `.env.local.dev` do app)
+- `QUEUE_PROVIDER` (`memory`, `rabbitmq` ou `filesystem`; `memory` imprime a mensagem no console, `rabbitmq` e `filesystem` publicam; `memory` é proibido em produção)
 - `QUEUE_DIRECTORY` (spool do provider `filesystem`; use um caminho absoluto e o mesmo nos três serviços)
 - `QUEUE_POLL_INTERVAL_MS` (intervalo de polling do consumer `filesystem`, em ms; inteiro positivo, padrão `1000`)
-- `RABBITMQ_URL`, `RABBITMQ_EMAIL_EXCHANGE`, `RABBITMQ_EMAIL_QUEUE`, `RABBITMQ_EMAIL_ROUTING_KEY`, `RABBITMQ_PREFETCH` (transporte da fila quando `MAIL_PROVIDER=queue`)
+- `RABBITMQ_URL`, `RABBITMQ_EMAIL_EXCHANGE`, `RABBITMQ_EMAIL_QUEUE`, `RABBITMQ_EMAIL_ROUTING_KEY`, `RABBITMQ_PREFETCH` (transporte da fila quando `QUEUE_PROVIDER=rabbitmq`)
 
-Os scripts de execução (`start`, `start:dev`, `start:debug` e `start:prod`) carregam `../../.env` e, opcionalmente, `apps/accounts/.env` para sobrescritas locais. Não duplique `JWT_SECRET` no `.env` do app.
+Os scripts de execução carregam `../../.env.global.dev` (compartilhado) e `.env.local.dev` deste app (privado). Não duplique `JWT_SECRET` no `.env.local.dev`.
 
 ## Como rodar
 
@@ -135,7 +131,7 @@ pnpm --filter accounts lint
 pnpm --filter accounts build
 ```
 
-Os testes unitários cobrem a configuração de e-mail e o `QueuePasswordResetNotifier`; o e2e cobre o fluxo de reset, incluindo `MAIL_PROVIDER=queue` com publisher em memória e falha de publicação neutra.
+Os testes unitários cobrem a configuração de e-mail, o `QueuePasswordResetNotifier` e o `ConsolePasswordResetNotifier`. Os e2e cobrem o fluxo de reset; `console-password-reset.e2e-spec.ts` verifica que, com `QUEUE_PROVIDER=memory`, o módulo usa o console e não registra publisher, e `queue-password-reset.e2e-spec.ts` verifica a publicação com publisher em memória e a falha de publicação neutra.
 
 ## Dívidas conhecidas
 
@@ -144,6 +140,7 @@ Os testes unitários cobrem a configuração de e-mail e o `QueuePasswordResetNo
 - A política de senha é aplicada no cadastro e no reset.
 - O login responde `200`.
 - Tokens de reset ficam em memória: são perdidos no restart e não são compartilhados entre instâncias.
+- O Contas não envia e-mail diretamente: com `QUEUE_PROVIDER=memory` a mensagem é apenas escrita no log.
 - JWTs emitidos antes da troca de senha continuam válidos até expirarem (20 min por padrão).
 - Não há rate limiting em `/auth/forgot-password` nem em `/auth/reset-password`.
 - O link de reset aponta para `/reset-password`; a página existe no web e o gateway faz proxy público de `/auth/forgot-password` e `/auth/reset-password`.

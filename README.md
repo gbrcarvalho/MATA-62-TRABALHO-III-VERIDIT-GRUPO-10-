@@ -51,7 +51,7 @@ O Serviço de Captura usa o pacote para selar cada artefato. A verificação do 
 | `packages/contracts` | Contrato `Message`, validação (`parseMessage`) e builders de e-mail com escape de HTML                  |
 | `packages/messaging` | Porta `EmailQueuePublisher`, publishers in-memory/RabbitMQ/filesystem, configuração e topologia com DLQ |
 
-O consumo fica em `apps/notifications`. Créditos (confirmação de compra), Contas (reset de senha com `MAIL_PROVIDER=queue`) e Captura (confirmação de gravação e de captura de tela) já publicam nessa fila. A topologia (exchange `veridit.notifications`, fila `notifications.email`, DLX/DLQ) é declarada pelo código, sem criação manual. Configuração local/cloud, demonstração com MailDev e smoke test estão em [`infrastructure/rabbitmq/README.md`](infrastructure/rabbitmq/README.md). Para demo local sem broker, `QUEUE_PROVIDER=filesystem` grava em um spool (`QUEUE_DIRECTORY`) consumido pelo Notifications; os limites estão no [`README` do serviço](apps/notifications/README.md#filesystem-spool-local).
+O consumo fica em `apps/notifications`. Créditos (confirmação de compra), Contas (reset de senha, com `QUEUE_PROVIDER` diferente de `memory`) e Captura (confirmação de gravação e de captura de tela) já publicam nessa fila. A topologia (exchange `veridit.notifications`, fila `notifications.email`, DLX/DLQ) é declarada pelo código, sem criação manual. Configuração local/cloud, demonstração com MailDev e smoke test estão em [`infrastructure/rabbitmq/README.md`](infrastructure/rabbitmq/README.md). Para demo local sem broker, `QUEUE_PROVIDER=filesystem` grava em um spool (`QUEUE_DIRECTORY`) consumido pelo Notifications; os limites estão no [`README` do serviço](apps/notifications/README.md#filesystem-spool-local).
 
 ---
 

@@ -8,7 +8,7 @@ Este documento lista o que ainda falta no `apps/capture`, separando pendências 
 
 Estes itens constavam no plano de implementação e já não são pendências:
 
-- **Scripts de start**: `start`, `start:dev` e `start:debug` usam `--env-file=../../.env --env-file=.env`. O `start:prod` usa `node --env-file=../../.env --env-file=.env dist/main`.
+- **Scripts de start**: todos carregam `--env-file=../../.env.global.dev --env-file=.env.local.dev`, com `start:prod` no formato `node --env-file=... dist/main`.
 - **Proxy no API Gateway**: as rotas `POST /captures`, `GET /captures/:id`, `POST /captures/:id/complete` e `POST /captures/:id/interrupt` passam pelo gateway com `AuthGuard`, que injeta `X-User-Id`, `X-User-Email` e `X-User-Name`.
 - **Nome no token**: o JWT emitido pelo login passa a incluir `name`, então a captura recebe `X-User-Name` preenchido (tokens antigos continuam sem o claim até o próximo login).
 

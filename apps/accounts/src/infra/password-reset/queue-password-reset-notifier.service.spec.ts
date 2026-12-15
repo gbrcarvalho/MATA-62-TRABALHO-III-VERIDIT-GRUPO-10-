@@ -6,7 +6,6 @@ import { QueuePasswordResetNotifier } from './queue-password-reset-notifier.serv
 import { MailConfig } from './mail.config.js';
 
 const config: MailConfig = {
-  provider: 'console',
   passwordResetUrl: 'http://localhost:3000/reset-password',
 };
 
