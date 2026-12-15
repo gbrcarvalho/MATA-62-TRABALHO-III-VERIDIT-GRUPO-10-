@@ -1,6 +1,6 @@
 # Pendências — Serviço de Contas
 
-Atualizado em 14/12/2026.
+Atualizado em 15/12/2026.
 
 Este documento lista o que ainda falta no `apps/accounts`, separando dívidas aceitas, melhorias operacionais e itens fora do escopo desta entrega.
 
@@ -164,7 +164,7 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 - Resposta genérica para e-mail inexistente e tolerância a falha do notifier.
 - Notificador escolhido por `QUEUE_PROVIDER`: `memory` imprime a mensagem no console; `rabbitmq` e `filesystem` publicam via `EmailQueuePublisher`. Ambos usam `buildPasswordResetMessage`. `memory` é bloqueado em produção.
 - Filtro global mapeando erros de domínio para `400`, `401`, `409` e `422`.
-- CORS configurável por `FRONTEND_URL` e carregamento do `.env` da raiz com sobrescrita local.
+- CORS configurável por `FRONTEND_URL` e carregamento de `.env.global.dev` com sobrescrita por `.env.local.dev`.
 - Testes unitários dos casos de uso e da infraestrutura de reset, além de e2e de cadastro, login, recuperação de senha e publicação na fila em memória (incluindo falha de publicação neutra).
 
 ## Ordem sugerida

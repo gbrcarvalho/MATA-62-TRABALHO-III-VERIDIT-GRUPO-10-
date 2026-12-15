@@ -103,7 +103,7 @@ O registro declarativo fica em `src/domain/account-type.ts`. A entrada usa o nom
 Variáveis lidas pelo serviço:
 
 - `ACCOUNTS_SERVICE_PORT` (padrão `3001`)
-- `JWT_SECRET` (obrigatória, mínimo de 32 caracteres; vem do `.env` da raiz)
+- `JWT_SECRET` (obrigatória, mínimo de 32 caracteres; vem do `.env.global.dev`)
 - `JWT_EXPIRATION` (segundos; inteiro positivo, padrão `1200`)
 - `FRONTEND_URL` (CORS; padrão `http://localhost:3000`)
 - `PASSWORD_RESET_URL` (link do e-mail; padrão `http://localhost:3000/reset-password`; vem do `.env.local.dev` do app)
@@ -112,13 +112,13 @@ Variáveis lidas pelo serviço:
 - `QUEUE_POLL_INTERVAL_MS` (intervalo de polling do consumer `filesystem`, em ms; inteiro positivo, padrão `1000`)
 - `RABBITMQ_URL`, `RABBITMQ_EMAIL_EXCHANGE`, `RABBITMQ_EMAIL_QUEUE`, `RABBITMQ_EMAIL_ROUTING_KEY`, `RABBITMQ_PREFETCH` (transporte da fila quando `QUEUE_PROVIDER=rabbitmq`)
 
-Os scripts de execução carregam `../../.env.global.dev` (compartilhado) e `.env.local.dev` deste app (privado). Para criar o local, copie `.env.local.dev.example`. Não duplique `JWT_SECRET` no `.env.local.dev`.
+Os scripts de execução carregam `../../.env.global.dev` (compartilhado) e `.env.local.dev` deste app (privado). As variáveis compartilhadas (`JWT_SECRET`, `JWT_EXPIRATION`, `ACCOUNTS_SERVICE_PORT`, `FRONTEND_URL`, `NODE_ENV` e as de fila `QUEUE_*` e `RABBITMQ_*`) ficam no global. O local guarda só `PASSWORD_RESET_URL`. Para criar o local, copie `.env.local.dev.example`. Não duplique `JWT_SECRET` no `.env.local.dev`.
 
 ## Como rodar
 
 ```bash
 pnpm install
-node ./scripts/create-env.cjs   # na raiz do monorepo
+# crie .env.global.dev na raiz e apps/accounts/.env.local.dev (copie o .env.local.dev.example)
 pnpm --filter accounts start:dev
 ```
 
