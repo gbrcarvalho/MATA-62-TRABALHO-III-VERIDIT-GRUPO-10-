@@ -118,7 +118,7 @@ Os scripts de execução carregam `../../.env.global.dev` (compartilhado) e `.en
 
 ```bash
 pnpm install
-# crie .env.global.dev na raiz e apps/accounts/.env.local.dev (copie o .env.local.dev.example)
+node ./scripts/create-env.cjs   # cria .env.global.dev na raiz e apps/accounts/.env.local.dev (não sobrescreve)
 pnpm --filter accounts start:dev
 ```
 

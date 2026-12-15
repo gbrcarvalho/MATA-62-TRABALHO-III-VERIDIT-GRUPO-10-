@@ -22,6 +22,7 @@ Guia para agentes que alteram `apps/notifications`. Leia também o `AGENTS.md` d
 - **HTML**: `content` é HTML confiável e não é escapado pelo renderer. Não insira dados de usuário sem escape. Nome, e-mail e assunto são escapados no layout.
 - **Contrato**: `Message` e `parseMessage` vêm de `@veridit/contracts`; topologia e publishers vêm de `@veridit/messaging`. Mudança de contrato exige atualizar os produtores e o pacote compartilhado.
 - **Produção**: `QUEUE_PROVIDER=memory` e `filesystem` são proibidos com `NODE_ENV=production`. Não contorne essas guardas.
+- **Configuração**: variáveis compartilhadas (fila, RabbitMQ, porta e remetente) ficam em `.env.global.dev`; `RABBITMQ_PREFETCH` e `SMTP_*` ficam em `apps/notifications/.env.local.dev`, com modelo em `.env.local.dev.example`.
 - **Filesystem**: um único consumer por `QUEUE_DIRECTORY`.
 - **Schema**: não acesse dados de outros domínios.
 

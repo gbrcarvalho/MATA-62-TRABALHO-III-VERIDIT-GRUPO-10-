@@ -178,11 +178,11 @@ Na raiz do projeto:
 
 ```bash
 pnpm install
-node ./scripts/create-env.cjs
+node ./scripts/create-env.cjs      # cria .env.global.dev na raiz e .env.local.dev de cada app (não sobrescreve)
 pnpm --filter records start:dev
 ```
 
-O serviço sobe por padrão na porta `3002`.
+O `.env.local.dev` do Registros é criado vazio, porque o serviço não tem variáveis privadas. O serviço sobe por padrão na porta `3002`.
 
 ```bash
 pnpm --filter records start        # build + execução

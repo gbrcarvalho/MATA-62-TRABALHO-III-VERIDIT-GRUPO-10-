@@ -59,7 +59,7 @@ src/
 - **Dados de cartão**: nunca armazene dados de cartão ou credenciais de pagamento.
 - **E-mail**: a publicação da confirmação é best-effort e não desfaz o pagamento. Use `buildPurchaseConfirmationMessage` (`@veridit/contracts`) e `EmailQueuePublisher` (`@veridit/messaging`). Não envie HTML com dados de usuário sem escape.
 - **Schema**: o serviço só acessa o schema `creditos` (ADR-006). Não leia tabelas de outros domínios.
-- **Configuração**: `QUEUE_PROVIDER=memory` e `filesystem` são proibidos com `NODE_ENV=production`. `DB_PROVIDER`, `PAYMENT_PROVIDER` e `MERCADOPAGO_*` ainda não são lidos pelo código; não assuma que estão ativos.
+- **Configuração**: variáveis compartilhadas (porta, fila e RabbitMQ) ficam em `.env.global.dev`; `RESERVATION_TTL_MINUTES` fica em `apps/credits/.env.local.dev`, com modelo em `.env.local.dev.example`. `QUEUE_PROVIDER=memory` e `filesystem` são proibidos com `NODE_ENV=production`. `DB_PROVIDER`, `PAYMENT_PROVIDER` e `MERCADOPAGO_*` ainda não são lidos pelo código; não assuma que estão ativos.
 
 ## 6. Limitações atuais
 
