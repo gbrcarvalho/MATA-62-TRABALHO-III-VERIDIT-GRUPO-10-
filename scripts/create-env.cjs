@@ -10,11 +10,13 @@ const APPS_WITH_LOCAL_ENV = [
   "records",
 ];
 
+const MODES = ["dev", "test"];
+
 /**
- * Cria os arquivos de ambiente da convenção do monorepo:
+ * Cria os arquivos de ambiente da convenção do monorepo, para cada modo (dev e test):
  *
- * - `.env.global.dev` na raiz, a partir de `.env.global.dev.example` quando existir;
- * - `apps/<app>/.env.local.dev`, a partir de `.env.local.dev.example` quando existir.
+ * - `.env.global.<modo>` na raiz, a partir de `.env.global.<modo>.example` quando existir;
+ * - `apps/<app>/.env.local.<modo>`, a partir de `.env.local.<modo>.example` quando existir.
  *
  * Arquivos já existentes são mantidos. Um modelo ausente gera arquivo vazio, porque
  * `--env-file` falha quando o arquivo não existe.
@@ -26,19 +28,19 @@ function createEnvFiles(root = process.cwd()) {
     throw new Error(`Execute a partir da raiz do monorepo (pnpm-workspace.yaml não encontrado em ${root})`);
   }
 
-  const targets = [
+  const targets = MODES.flatMap((mode) => [
     {
-      file: path.join(root, ".env.global.dev"),
-      template: path.join(root, ".env.global.dev.example"),
+      file: path.join(root, `.env.global.${mode}`),
+      template: path.join(root, `.env.global.${mode}.example`),
     },
     ...APPS_WITH_LOCAL_ENV.map((app) => {
       const dir = path.join(root, "apps", app);
       return {
-        file: path.join(dir, ".env.local.dev"),
-        template: path.join(dir, ".env.local.dev.example"),
+        file: path.join(dir, `.env.local.${mode}`),
+        template: path.join(dir, `.env.local.${mode}.example`),
       };
     }),
-  ];
+  ]);
 
   return targets.map(({ file, template }) => ensureFile(file, template, root));
 }
