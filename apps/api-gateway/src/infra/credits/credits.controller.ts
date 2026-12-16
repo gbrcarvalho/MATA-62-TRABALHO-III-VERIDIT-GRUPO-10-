@@ -1,9 +1,13 @@
 import { HttpService } from '@nestjs/axios';
 import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { routes } from '../../routes.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import { CreatePurchaseDto } from '../dtos/create-purchase.dto.js';
 
+@ApiTags('credits')
+@ApiBearerAuth()
 @Controller('credits')
 @UseGuards(AuthGuard)
 export class CreditsController {
@@ -21,7 +25,7 @@ export class CreditsController {
   }
 
   @Post('purchases')
-  async createPurchase(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+  async createPurchase(@Req() request: AuthenticatedRequest, @Body() body: CreatePurchaseDto) {
     const { data } = await firstValueFrom(
       this.http.post(`${routes.credits.destiny}/purchases`, body, {
         headers: { 'X-User-Id': request.user.sub },

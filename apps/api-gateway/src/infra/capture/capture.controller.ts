@@ -1,16 +1,20 @@
 import { HttpService } from '@nestjs/axios';
 import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { routes } from '../../routes.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import { CreateCaptureDto } from '../dtos/create-capture.dto.js';
 
+@ApiTags('captures')
+@ApiBearerAuth()
 @Controller('captures')
 @UseGuards(AuthGuard)
 export class CaptureController {
   constructor(private readonly http: HttpService) {}
 
   @Post()
-  async create(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+  async create(@Req() request: AuthenticatedRequest, @Body() body: CreateCaptureDto) {
     const { data } = await firstValueFrom(
       this.http.post(routes.captures.destiny, body, { headers: this.userHeaders(request) }),
     );
