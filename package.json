@@ -10,6 +10,7 @@
     "lint": "oxlint .",
     "start": "pnpm -r --parallel run start",
     "dev": "pnpm build:packages && pnpm -r --parallel run start:dev",
+    "start:test": "pnpm build:packages && node ./scripts/create-env.cjs && node ./scripts/start-test.cjs",
     "dev:packages": "pnpm -r --parallel --filter \"./packages/*\" run dev",
     "build": "pnpm -r run build",
     "build:packages": "pnpm -r --filter \"./packages/*\" run build",

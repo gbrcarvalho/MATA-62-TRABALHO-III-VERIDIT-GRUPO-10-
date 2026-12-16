@@ -8,6 +8,7 @@
     "start": "nest start --env-file=../../.env.global.dev --env-file=.env.local.dev",
     "start:dev": "nest start --watch --env-file=../../.env.global.dev --env-file=.env.local.dev",
     "start:debug": "nest start --debug --watch --env-file=../../.env.global.dev --env-file=.env.local.dev",
+    "start:test": "nest start --env-file=../../.env.global.test --env-file=.env.local.test",
     "start:prod": "node --env-file=../../.env.global.dev --env-file=.env.local.dev dist/main",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
