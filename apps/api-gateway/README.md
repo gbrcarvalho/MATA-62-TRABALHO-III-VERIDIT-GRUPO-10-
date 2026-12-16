@@ -83,6 +83,12 @@ O gateway carrega `../../.env.global.dev` (compartilhado) e `.env.local.dev` des
 
 O gateway falha no boot se `JWT_SECRET` estiver ausente ou tiver menos de 32 caracteres. O valor vem do `.env.global.dev` e é o mesmo que o Serviço de Contas usa para assinar os tokens.
 
+### Documentação OpenAPI
+
+Com o gateway fora de produção, a documentação interativa fica em `http://localhost:3009/docs` (Swagger UI) e o contrato em `http://localhost:3009/docs-json`. O ambiente é decidido por `NODE_ENV`: os scripts `start:prod` definem `NODE_ENV=production` (via `cross-env`), e nesse modo as duas rotas não são registradas e respondem `404`. Em `start`/`start:dev`, `NODE_ENV` não é definido e a documentação fica disponível.
+
+Os DTOs em `src/infra/dtos/` são documentais: descrevem o formato aceito, mas o gateway não valida nada. A validação continua sendo do serviço dono, e o erro chega ao cliente com o status original. As respostas ainda não têm schema.
+
 ## Como rodar
 
 Pré-requisitos: Node.js LTS 26 e pnpm 12.18.0.

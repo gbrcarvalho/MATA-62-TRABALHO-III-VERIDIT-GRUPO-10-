@@ -86,7 +86,7 @@ Este documento reúne as pendências que atravessam mais de um serviço. As pend
 
 ### 11. Documentação e contratos
 
-- Contrato OpenAPI (`@nestjs/swagger`) não existe em nenhum serviço.
+- Contrato OpenAPI (`@nestjs/swagger`) existe só no gateway (`/docs`, desligado com `NODE_ENV=production`). Os demais serviços ainda não têm contrato.
 - Os requisitos REQ-07 (confirmação de pagamento) e REQ-04 (logout) aparecem nos diagramas e nos READMEs, mas o status deles não está consolidado na tabela de requisitos do `AGENTS.md`.
 
 ## Dívidas aceitas e itens fora de escopo

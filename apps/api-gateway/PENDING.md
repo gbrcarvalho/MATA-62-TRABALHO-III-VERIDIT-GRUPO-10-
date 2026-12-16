@@ -112,9 +112,13 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 
 ### 14. Contrato OpenAPI
 
-**Situação atual:** as rotas são documentadas apenas no README e no código.
+**Situação atual:** `@nestjs/swagger` gera o contrato em `/docs` e `/docs-json`, desligado em produção (`NODE_ENV=production`). Os DTOs de entrada são documentais e espelham os contratos dos serviços donos, sem validação no gateway.
 
-**Próximo passo:** avaliar `@nestjs/swagger` para gerar um contrato verificável das rotas do gateway.
+**Pendências:**
+
+- Respostas sem schema: os retornos são o `data` repassado pelo proxy (`any`), então só os corpos de entrada são descritos.
+- Os DTOs espelham os serviços manualmente; nada verifica a deriva. Um teste que compare `/docs-json` com o contrato do serviço dono seria o próximo passo.
+- O `cross-env` é necessário porque `NODE_ENV=...` não funciona no `cmd` do Windows.
 
 ## Dívidas aceitas e itens fora de escopo
 
