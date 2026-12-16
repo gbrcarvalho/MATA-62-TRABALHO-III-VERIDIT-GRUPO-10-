@@ -1,24 +1,42 @@
 // apps/web/src/services/credits.ts
 import { api } from '@/lib/api';
 
+// Contrato de GET /credits/packages (apps/credits PackageDto).
+// totalPrice é em centavos.
+export interface CreditPackageDto {
+  id: string;
+  name: string;
+  creditAmount: number;
+  pricePerCredit: number;
+  totalPrice: number;
+  benefits: string;
+}
+
 export interface CreditPackage {
   id: string;
   name: string;
   credits: number;
-  price: number; // ou priceInCents, dependendo de como o Gabriel mandar
-  popular?: boolean;
+  priceInCents: number;
+  benefits: string;
+}
+
+function toCreditPackage(dto: CreditPackageDto): CreditPackage {
+  return {
+    id: dto.id,
+    name: dto.name,
+    credits: dto.creditAmount,
+    priceInCents: dto.totalPrice,
+    benefits: dto.benefits,
+  };
 }
 
 export const creditsService = {
   getPackages: async (): Promise<CreditPackage[]> => {
-    // Busca a lista de pacotes no Gateway
-    const data = await api<any>('/credits/packages');
-    
-    // O backend pode retornar um array direto ou dentro de um objeto.
-    // Vamos garantir que retorne um array.
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data.packages)) return data.packages;
-    
-    return [];
+    const data = await api<CreditPackageDto[] | { packages: CreditPackageDto[] }>('/credits/packages');
+
+    const list = Array.isArray(data) ? data : data.packages;
+    if (!Array.isArray(list)) return [];
+
+    return list.map(toCreditPackage);
   },
 };
