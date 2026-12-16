@@ -11,7 +11,6 @@ interface AuthContextType {
   loading: boolean;
   login: (data: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
-  buyCredits: (packageId: string, billingData: any, paymentProvider: string) => Promise<void> 
   deductCredit: () => Promise<boolean>; // Agora é assíncrono (chama a API de reserva/commit)
   updateUser: (data: Partial<Account>) => void;
   refreshBalance: () => Promise<void>;
@@ -80,25 +79,6 @@ useEffect(() => {
     router.push('/login');
   }
 
-  // Compra de créditos real
-   async function buyCredits(packageId: string, billingData: any, paymentProvider: string) {
-    try {
-      // Chama a API real passando o payload que o Gabriel configurou no Controller
-      await api('/credits/purchases', {
-        method: 'POST',
-        body: JSON.stringify({ 
-          packageId, 
-          billingData, 
-          paymentProvider 
-        }),
-      });
-      await refreshBalance(); // Atualiza o saldo
-    } catch (err) {
-      console.error('Erro ao comprar créditos:', err);
-      throw err;
-    }
-  }
-
   // Consome crédito (usando o fluxo de reserva e commit)
   async function deductCredit(): Promise<boolean> {
     try {
@@ -129,7 +109,7 @@ useEffect(() => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, credits, loading, login, logout, buyCredits, deductCredit, updateUser, refreshBalance }}>
+    <AuthContext.Provider value={{ user, credits, loading, login, logout, deductCredit, updateUser, refreshBalance }}>
       {children}
     </AuthContext.Provider>
   );

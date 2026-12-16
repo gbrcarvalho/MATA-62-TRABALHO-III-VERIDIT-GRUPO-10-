@@ -40,6 +40,32 @@ function toCreditPackage(dto: CreditPackageDto): CreditPackage {
   };
 }
 
+// Contrato de POST /credits/purchases (apps/credits BillingDataDto e CreatePurchaseInputDto).
+export interface BillingData {
+  fullName: string;
+  email: string;
+  phone: string;
+  cpf: string;
+  zipCode: string;
+  address: string;
+  number: string;
+  complement?: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+}
+
+export type PaymentProvider = 'pix' | 'mercadopago';
+
+export interface CreatePurchaseResponse {
+  id: string;
+  status: string;
+  paymentProvider: PaymentProvider;
+  qrCode?: string;
+  pixKey?: string;
+  checkoutUrl?: string;
+}
+
 export const creditsService = {
   getPackages: async (): Promise<CreditPackage[]> => {
     const data = await api<CreditPackageDto[] | { packages: CreditPackageDto[] }>('/credits/packages');
@@ -53,5 +79,16 @@ export const creditsService = {
   listPurchases: async (): Promise<PurchaseItem[]> => {
     const data = await api<PurchaseItem[]>('/credits/purchases');
     return Array.isArray(data) ? data : [];
+  },
+
+  createPurchase: async (
+    packageId: string,
+    paymentProvider: PaymentProvider,
+    billingData: BillingData,
+  ): Promise<CreatePurchaseResponse> => {
+    return api<CreatePurchaseResponse>('/credits/purchases', {
+      method: 'POST',
+      body: JSON.stringify({ packageId, paymentProvider, billingData }),
+    });
   },
 };

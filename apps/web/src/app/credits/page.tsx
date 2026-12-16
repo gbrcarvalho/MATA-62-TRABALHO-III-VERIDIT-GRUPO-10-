@@ -81,7 +81,7 @@ export default function CreditsPage() {
                       {currencyFormatter.format(price)}
                     </p>
                     <button 
-                      onClick={() => router.push(`/credits/checkout?packageId=${pkg.id}&credits=${pkg.credits}&price=${price}`)}
+                      onClick={() => router.push(`/credits/checkout?packageId=${pkg.id}`)}
                       className="w-full py-3 rounded-lg font-bold text-lg transition-colors bg-slate-100 text-slate-800 hover:bg-slate-200"
                     >
                       Comprar
