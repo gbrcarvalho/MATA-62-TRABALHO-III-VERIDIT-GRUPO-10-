@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { configureApp } from './app.config.js';
 import { GatewayModule } from './infra/gateway.module.js';
 import rateLimit from 'express-rate-limit';
+import { configureSwagger } from './swagger.config.js';
 
 async function bootstrap() {
   const configuredPort = Number(process.env.API_GATEWAY_SERVICE_PORT ?? 3009);
@@ -20,6 +21,7 @@ async function bootstrap() {
   app.use(rateLimit({ windowMs: 60 * 1000, limit: 300, message }));
 
   configureApp(app);
+  configureSwagger(app);
 
   await app.listen(PORT);
 
