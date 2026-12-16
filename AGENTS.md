@@ -174,7 +174,8 @@ Pré-requisitos: **Node.js LTS 26** e **pnpm 12.18.0**.
 
 ```bash
 pnpm install
-node ./scripts/create-env.cjs   # cria .env.global.dev na raiz e .env.local.dev em cada app (não sobrescreve)
+node ./scripts/create-env.cjs   # cria .env.global.{dev,test} na raiz e .env.local.{dev,test} em cada app (não sobrescreve)
+pnpm start:test                 # modo de teste: MailDev, Captura com Playwright e fila filesystem (usa .env.*.test e .local-test/)
 pnpm dev
 ```
 

@@ -81,6 +81,17 @@ Você também pode criar sua própria conta, mas lembre-se de que ela será perd
 
 O Serviço de Captura (porta `3005`, `CAPTURE_SERVICE_PORT`) exige `INTEGRITY_SIGNING_SECRET` com pelo menos 32 caracteres no `.env` da raiz para selar os artefatos com um segredo próprio; em desenvolvimento, sem essa variável, um segredo de teste é usado com aviso. Veja [`apps/capture/README.md`](apps/capture/README.md) para variáveis, motor Playwright e estados da captura.
 
+### Modo de teste (`pnpm start:test`)
+
+Para testar os requisitos com e-mail, captura real e fila em disco, rode `pnpm start:test` no lugar de `pnpm dev` (os dois usam as mesmas portas, então não rode ao mesmo tempo). O comando:
+
+- sobe o MailDev (SMTP `127.0.0.1:1025`, interface em `http://127.0.0.1:1080`);
+- usa a Captura com Playwright (`CAPTURE_ENGINE=playwright`); na primeira vez, instale o navegador com `pnpm --filter capture exec playwright install chromium`;
+- usa `QUEUE_PROVIDER=filesystem`, com o spool em `.local-test/queue`;
+- guarda capturas e registros em `.local-test/`, separados do desenvolvimento, e apaga essa pasta a cada início, para começar do seed.
+
+A configuração vem de `.env.global.test` (raiz) e `apps/<app>/.env.local.test`, criados pelo `node ./scripts/create-env.cjs` a partir dos modelos `.example`. Nesses arquivos, `NODE_ENV=test` é definido pelo `.env.global.test`, e os scripts `start:test` não o colocam no comando. A exceção é o web: como o Next controla `NODE_ENV`, o `start:test` dele define `VERIDIT_ENV=test`, que faz o `next.config.ts` carregar `.env.global.test`.
+
 ---
 
 ## Implementação
