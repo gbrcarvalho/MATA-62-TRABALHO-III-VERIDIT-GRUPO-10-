@@ -20,6 +20,16 @@ export interface CreditPackage {
   benefits: string;
 }
 
+// Contrato de GET /credits/purchases (apps/credits PurchaseListItemDto).
+export interface PurchaseItem {
+  id: string;
+  packageId: string;
+  status: string;
+  paymentProvider: string;
+  createdAt: string;
+  paidAt?: string;
+}
+
 function toCreditPackage(dto: CreditPackageDto): CreditPackage {
   return {
     id: dto.id,
@@ -38,5 +48,10 @@ export const creditsService = {
     if (!Array.isArray(list)) return [];
 
     return list.map(toCreditPackage);
+  },
+
+  listPurchases: async (): Promise<PurchaseItem[]> => {
+    const data = await api<PurchaseItem[]>('/credits/purchases');
+    return Array.isArray(data) ? data : [];
   },
 };

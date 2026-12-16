@@ -5,18 +5,9 @@ import { api } from '@/lib/api';
 import type { Account, LoginResponse, LoginRequest } from '@/types/auth';
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 
-export interface CreditTransaction {
-  id: string;
-  type: 'PURCHASE' | 'CONSUMPTION';
-  amount: number;
-  description: string;
-  date: string;
-}
-
 interface AuthContextType {
   user: Account | null;
   credits: number;
-  transactions: CreditTransaction[];
   loading: boolean;
   login: (data: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
@@ -34,7 +25,6 @@ const USER_KEY = 'user';
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Account | null>(null);
   const [credits, setCredits] = useState<number>(0);
-  const [transactions, setTransactions] = useState<CreditTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
@@ -87,7 +77,6 @@ useEffect(() => {
     localStorage.removeItem(USER_KEY);
     setUser(null);
     setCredits(0);
-    setTransactions([]);
     router.push('/login');
   }
 
@@ -140,7 +129,7 @@ useEffect(() => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, credits, transactions, loading, login, logout, buyCredits, deductCredit, updateUser, refreshBalance }}>
+    <AuthContext.Provider value={{ user, credits, loading, login, logout, buyCredits, deductCredit, updateUser, refreshBalance }}>
       {children}
     </AuthContext.Provider>
   );
