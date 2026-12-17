@@ -40,34 +40,34 @@ Nas rotas de registros, o gateway injeta `X-User-Id` com o `sub` do token. O Ser
 
 ## Rotas
 
-| Método | Rota                                     | Acesso                        | Destino                                                  |
-| ------ | ---------------------------------------- | ----------------------------- | -------------------------------------------------------- |
-| `GET`  | `/health`                                | Público                       | Resposta local                                           |
-| `POST` | `/auth/login`                            | Público                       | Serviço de Contas — `POST /auth/login`                   |
-| `POST` | `/accounts`                              | Público                       | Serviço de Contas — `POST /accounts`                     |
-| `POST` | `/auth/forgot-password`                  | Público                       | Serviço de Contas — `POST /auth/forgot-password`         |
-| `POST` | `/auth/reset-password`                   | Público                       | Serviço de Contas — `POST /auth/reset-password`          |
-| `POST` | `/auth/logout`                           | Protegido por `AuthGuard`     | Revogação local do `jti`                                 |
-| `GET`  | `/records`                               | Protegido por `AuthGuard`     | Serviço de Registros — `GET /records`                    |
-| `GET`  | `/records/:recordId`                     | Protegido por `AuthGuard`     | Serviço de Registros — `GET /records/:recordId`          |
-| `GET`  | `/credits/packages`                      | Protegido por `AuthGuard`     | Serviço de Créditos — `GET /credits/packages`            |
-| `POST` | `/credits/purchases`                     | Protegido por `AuthGuard`     | Serviço de Créditos — `POST /credits/purchases`          |
-| `GET`  | `/credits/purchases`                     | Protegido por `AuthGuard`     | Serviço de Créditos — `GET /credits/purchases`           |
-| `GET`  | `/credits/balance`                       | Protegido por `AuthGuard`     | Serviço de Créditos — `GET /credits/balance`             |
-| `POST` | `/credits/reservations`                  | Protegido por `AuthGuard`     | Serviço de Créditos — `POST /credits/reservations`       |
-| `POST` | `/credits/reservations/:id/commit`       | Protegido por `AuthGuard`     | Serviço de Créditos — `POST /credits/reservations/:id/commit` |
-| `POST` | `/credits/reservations/:id/release`      | Protegido por `AuthGuard`     | Serviço de Créditos — `POST /credits/reservations/:id/release` |
-| `POST` | `/credits/webhooks/payment`              | Público (webhook)             | Serviço de Créditos — `POST /credits/webhooks/payment`   |
-| `POST` | `/captures`                              | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures`                    |
-| `GET`  | `/captures/:id`                          | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id`                 |
-| `WS`   | `/captures/:id/stream`                   | Token na 1ª mensagem `{ token }` | Serviço de Captura — `WS /captures/:id/stream` (injetos `X-User-*`) |
-| `POST` | `/captures/:id/screenshots`              | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/screenshots`    |
-| `POST` | `/captures/:id/recording/start`          | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/recording/start` |
-| `POST` | `/captures/:id/recording/stop`           | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/recording/stop` |
-| `POST` | `/captures/:id/complete`                 | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/complete`       |
-| `POST` | `/captures/:id/interrupt`                | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/interrupt`      |
-| `GET`  | `/captures/:id/artifacts/:name`          | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id/artifacts/:name` (binário, sem JSON) |
-| `GET`  | `/captures/:id/artifact`                 | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id/artifact` (rota antiga, binário) |
+| Método | Rota                                | Acesso                           | Destino                                                                      |
+| ------ | ----------------------------------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| `GET`  | `/health`                           | Público                          | Resposta local                                                               |
+| `POST` | `/auth/login`                       | Público                          | Serviço de Contas — `POST /auth/login`                                       |
+| `POST` | `/accounts`                         | Público                          | Serviço de Contas — `POST /accounts`                                         |
+| `POST` | `/auth/forgot-password`             | Público                          | Serviço de Contas — `POST /auth/forgot-password`                             |
+| `POST` | `/auth/reset-password`              | Público                          | Serviço de Contas — `POST /auth/reset-password`                              |
+| `POST` | `/auth/logout`                      | Protegido por `AuthGuard`        | Revogação local do `jti`                                                     |
+| `GET`  | `/records`                          | Protegido por `AuthGuard`        | Serviço de Registros — `GET /records`                                        |
+| `GET`  | `/records/:recordId`                | Protegido por `AuthGuard`        | Serviço de Registros — `GET /records/:recordId`                              |
+| `GET`  | `/credits/packages`                 | Protegido por `AuthGuard`        | Serviço de Créditos — `GET /credits/packages`                                |
+| `POST` | `/credits/purchases`                | Protegido por `AuthGuard`        | Serviço de Créditos — `POST /credits/purchases`                              |
+| `GET`  | `/credits/purchases`                | Protegido por `AuthGuard`        | Serviço de Créditos — `GET /credits/purchases`                               |
+| `GET`  | `/credits/balance`                  | Protegido por `AuthGuard`        | Serviço de Créditos — `GET /credits/balance`                                 |
+| `POST` | `/credits/reservations`             | Protegido por `AuthGuard`        | Serviço de Créditos — `POST /credits/reservations`                           |
+| `POST` | `/credits/reservations/:id/commit`  | Protegido por `AuthGuard`        | Serviço de Créditos — `POST /credits/reservations/:id/commit`                |
+| `POST` | `/credits/reservations/:id/release` | Protegido por `AuthGuard`        | Serviço de Créditos — `POST /credits/reservations/:id/release`               |
+| `POST` | `/credits/webhooks/payment`         | Público (webhook)                | Serviço de Créditos — `POST /credits/webhooks/payment`                       |
+| `POST` | `/captures`                         | Protegido por `AuthGuard`        | Serviço de Captura — `POST /captures`                                        |
+| `GET`  | `/captures/:id`                     | Protegido por `AuthGuard`        | Serviço de Captura — `GET /captures/:id`                                     |
+| `WS`   | `/captures/:id/stream`              | Token na 1ª mensagem `{ token }` | Serviço de Captura — `WS /captures/:id/stream` (injeta `X-User-*`)           |
+| `POST` | `/captures/:id/screenshots`         | Protegido por `AuthGuard`        | Serviço de Captura — `POST /captures/:id/screenshots`                        |
+| `POST` | `/captures/:id/recording/start`     | Protegido por `AuthGuard`        | Serviço de Captura — `POST /captures/:id/recording/start`                    |
+| `POST` | `/captures/:id/recording/stop`      | Protegido por `AuthGuard`        | Serviço de Captura — `POST /captures/:id/recording/stop`                     |
+| `POST` | `/captures/:id/complete`            | Protegido por `AuthGuard`        | Serviço de Captura — `POST /captures/:id/complete`                           |
+| `POST` | `/captures/:id/interrupt`           | Protegido por `AuthGuard`        | Serviço de Captura — `POST /captures/:id/interrupt`                          |
+| `GET`  | `/captures/:id/artifacts/:name`     | Protegido por `AuthGuard`        | Serviço de Captura — `GET /captures/:id/artifacts/:name` (binário, sem JSON) |
+| `GET`  | `/captures/:id/artifact`            | Protegido por `AuthGuard`        | Serviço de Captura — `GET /captures/:id/artifact` (rota antiga, binário)     |
 
 O proxy WebSocket fecha o cliente com `4401` quando o token está ausente/inválido/revogado depois de 5 s sem autenticação; o upgrade não passa pelo rate limit HTTP (`express-rate-limit`).
 
