@@ -5,6 +5,13 @@ export class CaptureNotFound extends Error {
   }
 }
 
+export class ArtifactNotFound extends Error {
+  constructor(id: string) {
+    super(`Artefato não encontrado para a captura: ${id}`);
+    this.name = 'ArtifactNotFound';
+  }
+}
+
 export class InvalidCaptureTransition extends Error {
   constructor(from: string, to: string) {
     super(`Transição de captura inválida: ${from} → ${to}`);

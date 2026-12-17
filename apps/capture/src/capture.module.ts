@@ -13,6 +13,7 @@ import {
 import { CompleteCaptureService } from './application/complete-capture.service.js';
 import { ExpireStaleCapturesService } from './application/expire-stale-captures.service.js';
 import { GetCaptureService } from './application/get-capture.service.js';
+import { GetCaptureArtifactService } from './application/get-capture-artifact.service.js';
 import { InterruptCaptureService } from './application/interrupt-capture.service.js';
 import { StartCaptureService } from './application/start-capture.service.js';
 import { CaptureEngine } from './domain/ports/capture-engine.js';
@@ -102,6 +103,7 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
     CompleteCaptureService,
     StartCaptureService,
     GetCaptureService,
+    GetCaptureArtifactService,
     ExpireStaleCapturesService,
     CaptureExpiryScheduler,
     ReconcileCreditsService,

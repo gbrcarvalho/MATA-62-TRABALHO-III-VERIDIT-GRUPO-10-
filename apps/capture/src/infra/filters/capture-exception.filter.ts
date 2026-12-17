@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus } from '@nestjs/common';
 import type { Response } from 'express';
 import {
+  ArtifactNotFound,
   ArtifactStorageError,
   CaptureEngineError,
   CaptureNotFound,
@@ -17,6 +18,7 @@ import {
 
 const STATUS_BY_ERROR: Record<string, number> = {
   CaptureNotFound: HttpStatus.NOT_FOUND,
+  ArtifactNotFound: HttpStatus.NOT_FOUND,
   InvalidCaptureTransition: HttpStatus.CONFLICT,
   InvalidCaptureUrl: HttpStatus.BAD_REQUEST,
   InvalidCaptureRequest: HttpStatus.BAD_REQUEST,
@@ -32,6 +34,7 @@ const STATUS_BY_ERROR: Record<string, number> = {
 
 @Catch(
   CaptureNotFound,
+  ArtifactNotFound,
   InvalidCaptureTransition,
   InvalidCaptureUrl,
   InvalidCaptureRequest,

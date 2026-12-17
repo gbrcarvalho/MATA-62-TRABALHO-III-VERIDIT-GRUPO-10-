@@ -7,10 +7,12 @@ import {
   HttpStatus,
   Param,
   Post,
+  StreamableFile,
   UnauthorizedException,
   UseFilters,
 } from '@nestjs/common';
 import { CompleteCaptureService } from '../../application/complete-capture.service.js';
+import { GetCaptureArtifactService } from '../../application/get-capture-artifact.service.js';
 import { GetCaptureService } from '../../application/get-capture.service.js';
 import { InterruptCaptureService } from '../../application/interrupt-capture.service.js';
 import { StartCaptureService } from '../../application/start-capture.service.js';
@@ -26,6 +28,7 @@ export class CaptureController {
   constructor(
     private readonly startCapture: StartCaptureService,
     private readonly getCapture: GetCaptureService,
+    private readonly getCaptureArtifact: GetCaptureArtifactService,
     private readonly completeCapture: CompleteCaptureService,
     private readonly interruptCapture: InterruptCaptureService,
   ) {}
@@ -57,6 +60,16 @@ export class CaptureController {
     const capture = await this.getCapture.execute(readUserId(userId), id);
 
     return toCaptureResponse(capture);
+  }
+
+  @Get(':id/artifact')
+  async artifact(
+    @Headers('x-user-id') userId: string | undefined,
+    @Param('id') id: string,
+  ): Promise<StreamableFile> {
+    const file = await this.getCaptureArtifact.execute(readUserId(userId), id);
+
+    return new StreamableFile(file.bytes, { type: file.mimeType, disposition: 'inline' });
   }
 
   @Post(':id/complete')
