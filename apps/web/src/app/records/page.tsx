@@ -100,8 +100,20 @@ export default function RecordsPage() {
       const { id } = await captureService.startCapture(targetUrl, targetTitle.trim());
       setCaptureStatus('Processando captura de tela...');
 
-      // 2. Inicia o Polling (verifica o status a cada 2 segundos)
+      // 2. Inicia o Polling (verifica o status a cada 2 segundos, até 60 tentativas)
+      const MAX_POLLS = 60;
+      let polls = 0;
       pollingIntervalRef.current = setInterval(async () => {
+        polls += 1;
+        if (polls > MAX_POLLS) {
+          clearInterval(pollingIntervalRef.current!);
+          setIsCapturing(false);
+          setCaptureStatus('');
+          setToastMessage('❌ A captura demorou demais. Verifique seus registros mais tarde.');
+          setTimeout(() => setToastMessage(''), 3000);
+          return;
+        }
+
         try {
           const statusRes = await captureService.getStatus(id);
           
@@ -128,7 +140,7 @@ export default function RecordsPage() {
             clearInterval(pollingIntervalRef.current!);
             setIsCapturing(false);
             setCaptureStatus('');
-            setToastMessage('❌ Falha ao capturar a tela. Verifique a URL.');
+            setToastMessage('❌ A captura foi interrompida. Verifique a URL e tente novamente.');
             setTimeout(() => setToastMessage(''), 3000);
           }
         } catch (err) {
