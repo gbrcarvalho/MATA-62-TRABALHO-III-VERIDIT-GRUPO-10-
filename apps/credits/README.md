@@ -64,8 +64,8 @@ src/
 
 - Criação de compras associadas ao usuário (`POST /credits/purchases`) com validação completa de dados de faturamento (CPF, CEP, etc.).
 - Suporte a dois métodos de pagamento:
-  - **Mercado Pago**: Checkout externo com link de redirecionamento.
-  - **Pix**: Geração de QR Code e chave Pix dinâmica.
+  - **Mercado Pago**: checkout externo com link de redirecionamento (simulado: o `InMemoryPaymentGateway` gera o link; a integração real está em `PENDING.md`).
+  - **Pix**: geração de QR Code e chave Pix dinâmica (simulada da mesma forma).
 - Status da compra: `PENDING`, `PAID`, `CANCELLED`, `EXPIRED`.
 
 ### 3. Confirmação de Pagamento via Webhook e Mensageria (ADR-008, ADR-012)
@@ -100,10 +100,10 @@ src/
 
 Enquanto Pix e Mercado Pago reais não estão integrados, `scripts/payment-simulator.mjs` confirma compras pelo mesmo webhook usado pelo provedor:
 
-- `pnpm simulate:payments` (dev, `.env.global.dev`) ou `pnpm simulate:payments:test` (modo de teste, `.env.global.test`). O modo de teste já sobe o simulador junto com `pnpm start:test`.
+- `pnpm simulate:payments` (raiz) carrega `.env.global.test`. Não há um script de simulador para o ambiente de desenvolvimento. O `pnpm start:test` sobe o simulador junto com os demais serviços.
 - A porta vem de `PAYMENT_SIMULATOR_PORT` (padrão `3010`) e o gateway de `API_GATEWAY_SERVICE_PORT` (padrão `3009`).
-- Página de confirmação: `http://localhost:3010/simulador`. Para o web passar por ele, `NEXT_PUBLIC_API_URL=http://localhost:3010`.
-- É um proxy de desenvolvimento: encaminha toda a API e não deve existir em produção. O `externalId` é extraído do formato do mock (`pixKey` ou `checkoutUrl`).
+- Página de confirmação: `http://localhost:3010/simulador`. Para o web passar por ele, `NEXT_PUBLIC_API_URL=http://localhost:3010` (já definido no `.env.global.test`).
+- É um proxy de desenvolvimento: encaminha a API HTTP e também o upgrade WebSocket de `/captures/:id/stream`, por túnel TCP transparente até o gateway. Não deve existir em produção. O `externalId` é extraído do formato do mock (`pixKey` ou `checkoutUrl`).
 
 ## Endpoints da API
 
