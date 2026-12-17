@@ -91,19 +91,33 @@ src/
 
 ---
 
+## Valores monetários
+
+- A API trabalha em centavos: `totalPrice` e `pricePerCredit` são inteiros em centavos de real.
+- A formatação para exibição (`R$`) é responsabilidade do cliente (web), que converte apenas na UI.
+
+## Simulação de pagamento (desenvolvimento)
+
+Enquanto Pix e Mercado Pago reais não estão integrados, `scripts/payment-simulator.mjs` confirma compras pelo mesmo webhook usado pelo provedor:
+
+- `pnpm simulate:payments` (dev, `.env.global.dev`) ou `pnpm simulate:payments:test` (modo de teste, `.env.global.test`). O modo de teste já sobe o simulador junto com `pnpm start:test`.
+- A porta vem de `PAYMENT_SIMULATOR_PORT` (padrão `3010`) e o gateway de `API_GATEWAY_SERVICE_PORT` (padrão `3009`).
+- Página de confirmação: `http://localhost:3010/simulador`. Para o web passar por ele, `NEXT_PUBLIC_API_URL=http://localhost:3010`.
+- É um proxy de desenvolvimento: encaminha toda a API e não deve existir em produção. O `externalId` é extraído do formato do mock (`pixKey` ou `checkoutUrl`).
+
 ## Endpoints da API
 
-| Método | Rota                                | Autenticação (`X-User-Id`) | Descrição                                         |
-| ------ | ----------------------------------- | -------------------------- | ------------------------------------------------- |
-| `GET`  | `/health`                           | Não                        | Verificação de saúde da aplicação                 |
-| `GET`  | `/credits/packages`                 | Sim                        | Listagem dos pacotes de crédito                   |
-| `POST` | `/credits/purchases`                | Sim                        | Criação de compra e geração de cobrança           |
-| `GET`  | `/credits/purchases`                | Sim                        | Histórico de compras do usuário                   |
+| Método | Rota                                | Autenticação (`X-User-Id`) | Descrição                                                                                                     |
+| ------ | ----------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/health`                           | Não                        | Verificação de saúde da aplicação                                                                             |
+| `GET`  | `/credits/packages`                 | Sim                        | Listagem dos pacotes de crédito                                                                               |
+| `POST` | `/credits/purchases`                | Sim                        | Criação de compra e geração de cobrança                                                                       |
+| `GET`  | `/credits/purchases`                | Sim                        | Histórico de compras do usuário                                                                               |
 | `POST` | `/credits/webhooks/payment`         | Não                        | Webhook de confirmação de pagamento pelo provedor (**origem não validada**; ver [`PENDING.md`](./PENDING.md)) |
-| `GET`  | `/credits/balance`                  | Sim                        | Consulta de saldo (disponível e reservado)        |
-| `POST` | `/credits/reservations`             | Sim                        | Reserva 1 crédito para início de registro         |
-| `POST` | `/credits/reservations/:id/commit`  | Sim                        | Confirma o débito do crédito reservado            |
-| `POST` | `/credits/reservations/:id/release` | Sim                        | Libera a reserva e devolve o crédito ao saldo     |
+| `GET`  | `/credits/balance`                  | Sim                        | Consulta de saldo (disponível e reservado)                                                                    |
+| `POST` | `/credits/reservations`             | Sim                        | Reserva 1 crédito para início de registro                                                                     |
+| `POST` | `/credits/reservations/:id/commit`  | Sim                        | Confirma o débito do crédito reservado                                                                        |
+| `POST` | `/credits/reservations/:id/release` | Sim                        | Libera a reserva e devolve o crédito ao saldo                                                                 |
 
 ---
 
@@ -133,23 +147,23 @@ ConfirmPaymentService
 
 Os scripts de execução (`start`, `start:dev`, `start:debug` e `start:prod`) carregam primeiro o `.env.global.dev` da raiz (`../../.env.global.dev`) e depois o `.env.local.dev` de `apps/credits`, de modo que o arquivo local pode sobrescrever valores. `CREDITS_SERVICE_PORT`, a fila e o RabbitMQ ficam no global porque outros serviços também os usam. `RESERVATION_TTL_MINUTES` é exclusiva do Serviço de Créditos e fica no local. Para criar o arquivo local, copie `apps/credits/.env.local.dev.example` para `apps/credits/.env.local.dev`.
 
-| Variável                     | Padrão                      | Descrição                                                                                                   |
-| ---------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `CREDITS_SERVICE_PORT`       | `3003`                      | Porta em que a aplicação HTTP escuta (global, `.env.global.dev`)                                            |
-| `RESERVATION_TTL_MINUTES`    | `30`                        | Tempo de vida em minutos para expiração de reservas de crédito (local, `.env.local.dev`)                    |
-| `DB_PROVIDER`                | `inmemory`                  | Provedor de persistência (`inmemory` ou `postgres`); previsto para etapa futura                             |
-| `DATABASE_URL`               | —                           | URL de conexão com o PostgreSQL (schema `creditos`); previsto para etapa futura                             |
-| `QUEUE_PROVIDER`             | `memory`                    | Provedor de mensageria (`memory`, `rabbitmq` ou `filesystem`); `memory`/`filesystem` não são de produção    |
-| `RABBITMQ_URL`               | —                           | URL do RabbitMQ (obrigatória quando `QUEUE_PROVIDER=rabbitmq`)                                              |
-| `RABBITMQ_EMAIL_EXCHANGE`    | `veridit.notifications`     | Exchange `topic` durável                                                                                    |
-| `RABBITMQ_EMAIL_QUEUE`       | `notifications.email`       | Fila durável com DLX                                                                                        |
-| `RABBITMQ_EMAIL_ROUTING_KEY` | `email.requested`           | Binding principal                                                                                           |
-| `RABBITMQ_PREFETCH`          | `1`                         | Mensagens processadas por vez pelo consumer                                                                 |
-| `QUEUE_DIRECTORY`            | `<tmp>/veridit-email-queue` | Spool do `filesystem`; use um caminho absoluto e o mesmo em Contas/Créditos/Notificações                    |
-| `QUEUE_POLL_INTERVAL_MS`     | `1000`                      | Intervalo de polling do consumer `filesystem`, em ms (inteiro positivo)                                     |
-| `PAYMENT_PROVIDER`           | `inmemory`                  | Provedor de pagamento (`inmemory` ou `mercadopago`); previsto para etapa futura                             |
-| `MERCADOPAGO_ACCESS_TOKEN`   | —                           | Token de acesso para a API do Mercado Pago; previsto para etapa futura                                      |
-| `MERCADOPAGO_WEBHOOK_SECRET` | —                           | Segredo para validação da assinatura do Webhook (`x-signature`); previsto para etapa futura                 |
+| Variável                     | Padrão                      | Descrição                                                                                                |
+| ---------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `CREDITS_SERVICE_PORT`       | `3003`                      | Porta em que a aplicação HTTP escuta (global, `.env.global.dev`)                                         |
+| `RESERVATION_TTL_MINUTES`    | `30`                        | Tempo de vida em minutos para expiração de reservas de crédito (local, `.env.local.dev`)                 |
+| `DB_PROVIDER`                | `inmemory`                  | Provedor de persistência (`inmemory` ou `postgres`); previsto para etapa futura                          |
+| `DATABASE_URL`               | —                           | URL de conexão com o PostgreSQL (schema `creditos`); previsto para etapa futura                          |
+| `QUEUE_PROVIDER`             | `memory`                    | Provedor de mensageria (`memory`, `rabbitmq` ou `filesystem`); `memory`/`filesystem` não são de produção |
+| `RABBITMQ_URL`               | —                           | URL do RabbitMQ (obrigatória quando `QUEUE_PROVIDER=rabbitmq`)                                           |
+| `RABBITMQ_EMAIL_EXCHANGE`    | `veridit.notifications`     | Exchange `topic` durável                                                                                 |
+| `RABBITMQ_EMAIL_QUEUE`       | `notifications.email`       | Fila durável com DLX                                                                                     |
+| `RABBITMQ_EMAIL_ROUTING_KEY` | `email.requested`           | Binding principal                                                                                        |
+| `RABBITMQ_PREFETCH`          | `1`                         | Mensagens processadas por vez pelo consumer                                                              |
+| `QUEUE_DIRECTORY`            | `<tmp>/veridit-email-queue` | Spool do `filesystem`; use um caminho absoluto e o mesmo em Contas/Créditos/Notificações                 |
+| `QUEUE_POLL_INTERVAL_MS`     | `1000`                      | Intervalo de polling do consumer `filesystem`, em ms (inteiro positivo)                                  |
+| `PAYMENT_PROVIDER`           | `inmemory`                  | Provedor de pagamento (`inmemory` ou `mercadopago`); previsto para etapa futura                          |
+| `MERCADOPAGO_ACCESS_TOKEN`   | —                           | Token de acesso para a API do Mercado Pago; previsto para etapa futura                                   |
+| `MERCADOPAGO_WEBHOOK_SECRET` | —                           | Segredo para validação da assinatura do Webhook (`x-signature`); previsto para etapa futura              |
 
 > As variáveis de banco e pagamento ainda não são lidas pelo código atual; o serviço usa implementações em memória para essas duas áreas. As variáveis de fila são lidas no boot.
 
