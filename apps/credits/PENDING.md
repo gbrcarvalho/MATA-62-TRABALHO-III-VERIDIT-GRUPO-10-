@@ -92,10 +92,29 @@ Implementar o adaptador de gateway de pagamento real `MercadoPagoPaymentGateway`
    - E2E: webhook sem assinatura responde `401` e não altera saldo nem compra.
 9. **Documentação**: atualizar o README do serviço para remover a afirmação de que a confirmação é segura hoje e documentar o novo fluxo.
 
+### Simulador de pagamento
+
+- Até a integração real, `scripts/payment-simulator.mjs` (`pnpm simulate:payments`, porta 3010) confirma as compras pelo webhook. É um proxy de desenvolvimento e deve ser removido ou desativado quando o provedor real entrar.
+- O `externalId` é extraído do formato do mock (`pixKey` ou `checkoutUrl`) e deixa de funcionar com o provedor real.
+
 ### Requisitos / ADRs Relacionadas
 
 - **ADR-0008**: confirmação de pagamento por webhook do provedor.
 - **REQ 06**: pagamento por Mercado Pago ou Pix.
+
+---
+
+## Validação de dados de faturamento
+
+### Situação atual
+
+- `apps/credits/src/main.ts` usa `ValidationPipe` com `whitelist: true`, mas `CreatePurchaseInputDto` não tem `@ValidateNested()` nem `@Type(() => BillingDataDto)` em `billingData`.
+- Os campos de faturamento não são validados: um objeto incompleto é aceito e gravado com campos `undefined`.
+- O web já envia os campos completos e validados.
+
+### Próximo passo
+
+- Adicionar `@ValidateNested()` e `@Type(() => BillingDataDto)` em `billingData`, com um teste e2e que recuse um objeto incompleto com `400`.
 
 ---
 
