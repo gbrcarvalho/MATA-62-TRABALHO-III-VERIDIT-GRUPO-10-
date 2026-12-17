@@ -31,11 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
      const refreshBalance = useCallback(async () => {
     try {
       // O README confirma que a rota é essa
-      const res = await api<any>('/credits/balance');
-      
-      // Tenta ler o saldo de várias formas que o backend possa enviar
-      const currentBalance = res.balance ?? res.amount ?? res.credits ?? 0;
-      setCredits(currentBalance);
+      const res = await api<{ available: number; reserved: number }>('/credits/balance');
+      setCredits(res.available ?? 0);
     } catch (err) {
       console.warn('Não foi possível buscar o saldo real. Usando 0.', err);
       setCredits(0);
