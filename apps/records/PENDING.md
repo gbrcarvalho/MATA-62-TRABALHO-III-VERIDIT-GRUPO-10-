@@ -1,6 +1,6 @@
 # Pendências — Serviço de Registros
 
-Atualizado em 15/12/2026.
+Atualizado em 16/12/2026.
 
 Este documento lista o que ainda falta para o Serviço de Registros operar de ponta a ponta em produção. O serviço implementa **REQ-12** (listar) e **REQ-13** (detalhar), somente leitura, sobre um arquivo JSON. Quem grava esse arquivo é o Serviço de Captura (desvio da ADR-006, ver `docs/desvios/DESVIO-ADR006-registros-compartilhado.md`).
 
@@ -99,7 +99,29 @@ Também não há `enableShutdownHooks()` em `src/main.ts`, diferente dos demais 
 
 ---
 
-## 9. Documentação do monorepo
+## 9. Imagem do registro e responsabilidade pela leitura do artefato
+
+**Situação atual:** o detalhe (REQ-13) devolve só metadados. A imagem é servida pelo Serviço de Captura, em `GET /captures/:id/artifact` (via gateway), que lê o arquivo no próprio storage (`CAPTURE_STORAGE_DIR`). O id do registro é o id da captura.
+
+**Problema:** quem lê o artefato é o Captura, e não o Registros, que é o dono da consulta de registros. Isso cria uma dependência do Captura para a leitura do registro no front, e o detalhe depende de um serviço que deveria só escrever.
+
+**Próximo passo:** o Registros deve expor a imagem (`GET /records/:recordId/artifact`). Para isso, o registro precisa carregar a referência ao artefato (nome e tipo, e o local de leitura definido por contrato), gravada pela Captura. Decidir antes se o storage passa a ser compartilhado ou se o Registros recebe o conteúdo por evento. A rota do Captura é removida depois da migração.
+
+**Relacionado:** ADR-006, ADR-009, `docs/desvios/DESVIO-ADR006-registros-compartilhado.md`.
+
+---
+
+## 10. Paginação e carga da listagem no frontend
+
+**Situação atual:** o web carrega até 1000 registros de uma vez (`pageSize=1000`) para fazer busca por título, filtro de status e paginação no próprio navegador. A paginação do backend (`page`/`pageSize`) fica sem uso pela tela de registros.
+
+**Problema:** não escala. Com mais registros, a listagem trafega e carrega tudo em memória, e a busca deixa de ser consistente com o total do servidor.
+
+**Próximo passo:** levar busca (`search`) e status para o backend, usar paginação real na tela (`page`/`pageSize` com `total`) e remover o `pageSize=1000`. Depende também da seção 1 (paginação em banco) e de validar o `pageSize` máximo (seção 5).
+
+---
+
+## 11. Documentação do monorepo
 
 - O `AGENTS.md` da raiz foi atualizado para o estado atual dos registros (leitura a cada consulta e escrita pela Captura). Manter alinhado quando o contrato mudar.
 - O `records.json` é ignorado pelo Git (`.gitignore`), assim como o seed não é alterado pela Captura.

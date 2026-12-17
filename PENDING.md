@@ -63,8 +63,8 @@ Até lá, a confirmação de pagamento em desenvolvimento usa o simulador `scrip
 - O web aceita `items` ou `_items` e mapeia `recordId` para `id` em `apps/web/src/services/records.ts`. Os demais campos (`startedAt`, `status` numérico) ainda precisam ser conferidos com a tela.
 - `AccountResponseDto` expõe `createAt` (typo) por compatibilidade com o frontend. A correção depende de atualizar o web junto.
 - A captura não tem página própria no web. A página de registros inicia a captura de tela (`POST /captures` com `url`, `title` e `type: SCREENSHOT`), acompanha o status até `COMPLETED` ou `INTERRUPTED` (limite de 60 consultas de 2 s) e chama `complete`. Mensagens de erro são específicas para `400`, `401`, `422` e `502`.
-- Registros: a listagem carrega até 1000 registros do usuário e faz busca por título, filtro de status e paginação no front. Quando a quantidade crescer, a busca e o filtro devem voltar para o backend.
-- Imagem do registro: `GET /captures/:id/artifact` (Captura, via gateway), usado pelo modal de detalhes. O id do registro é o id da captura.
+- Registros: a listagem carrega até 1000 registros do usuário e faz busca por título, filtro de status e paginação no front. Pendente: busca, status e paginação no backend (`apps/records/PENDING.md`, seção 10).
+- Imagem do registro: `GET /captures/:id/artifact` (Captura, via gateway), usado pelo modal de detalhes. Pendente: o Registros deve servir a imagem, e não o Captura (`apps/records/PENDING.md`, seção 9; `apps/capture/PENDING.md`, item 13).
 - Pendente no web: captura de vídeo (`type: VIDEO`), tela de acompanhamento e exibição do `creditState` (ex.: `COMMIT_PENDING`, `UNSETTLED`).
 - Não há testes de contrato compartilhados entre gateway, web e serviços.
 

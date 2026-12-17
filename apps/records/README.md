@@ -240,4 +240,7 @@ O teste híbrido usa o seed real para integração e um `FakeRecordsRepository` 
 
 ## Limitações conhecidas
 
+- O detalhe não traz a imagem. Ela é servida pelo Serviço de Captura em `GET /captures/:id/artifact` (via gateway), e a leitura do artefato deve passar para o Registros (ver `PENDING.md`, seção 9).
+- A listagem usada pelo web ainda carrega até 1000 registros para filtrar no navegador (ver `PENDING.md`, seção 10).
+
 Consulte [PENDING.md](PENDING.md) para persistência real, integridade no registro, caminho dos arquivos, `start:prod`, validação de query e demais dívidas técnicas.

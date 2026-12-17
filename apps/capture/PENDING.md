@@ -99,6 +99,16 @@ Estes itens constavam no plano de implementação e já não são pendências:
 - Não há tela para acompanhar `CAPTURING`, `INTERRUPTED` nem `creditState` pendente (`COMMIT_PENDING`, `RELEASE_PENDING`, `UNSETTLED`). O botão mostra só o resultado final.
 - Não há fluxo de interrupção no web.
 
+### 13. Leitura do artefato para visualização
+
+**Situação atual:** `GET /captures/:id/artifact` lê a imagem do próprio storage e a devolve ao dono da captura (via gateway). O web usa essa rota no modal de detalhes do registro.
+
+**Problema:** a leitura da imagem para consulta é responsabilidade do Serviço de Registros, não da Captura. A Captura deveria só escrever. Esta rota é provisória.
+
+**Próximo passo:** o Registros passa a expor a imagem (ver `apps/records/PENDING.md`, seção 9), e esta rota é removida depois da migração, junto com o proxy correspondente no gateway.
+
+---
+
 ## Dívidas aceitas e itens fora de escopo
 
 - Relatórios, ZIP e verificação de integridade no Serviço de Registros (REQ-14 e REQ-15).
