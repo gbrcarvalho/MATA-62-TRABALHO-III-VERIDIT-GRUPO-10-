@@ -22,7 +22,7 @@ function DashboardContent() {
     
     // Passamos pageSize: 1 porque só queremos o "total" que vem no retorno,
     // não precisamos baixar a lista inteira para o Dashboard.
-    fetchRecords(user.id, { page: 1, pageSize: 1 })
+    fetchRecords({ page: 1, pageSize: 1 })
       .then((res) => setTotalCaptures(res.total))
       .catch((err) => console.error("Erro ao buscar total de capturas:", err));
   }, [user]);
