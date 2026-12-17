@@ -1,6 +1,6 @@
 # Pendências — Serviço de Registros
 
-Atualizado em 16/12/2026.
+Atualizado em 17/12/2026.
 
 Este documento lista o que ainda falta para o Serviço de Registros operar de ponta a ponta em produção. O serviço implementa **REQ-12** (listar) e **REQ-13** (detalhar), somente leitura, sobre um arquivo JSON. Quem grava esse arquivo é o Serviço de Captura (desvio da ADR-006, ver `docs/desvios/DESVIO-ADR006-registros-compartilhado.md`).
 
@@ -101,11 +101,11 @@ Também não há `enableShutdownHooks()` em `src/main.ts`, diferente dos demais 
 
 ## 9. Imagem do registro e responsabilidade pela leitura do artefato
 
-**Situação atual:** o detalhe (REQ-13) devolve só metadados. A imagem é servida pelo Serviço de Captura, em `GET /captures/:id/artifact` (via gateway), que lê o arquivo no próprio storage (`CAPTURE_STORAGE_DIR`). O id do registro é o id da captura.
+**Situação atual:** o detalhe (REQ-13) devolve só metadados. Os artefatos (prints e vídeo) são servidos pelo Serviço de Captura, em `GET /captures/:id/artifacts/:name` (via gateway), que lê o arquivo no próprio storage (`CAPTURE_STORAGE_DIR`). O web usa essa rota a partir do id do registro, que é o id da captura. A rota antiga `GET /captures/:id/artifact` continua só como compatibilidade.
 
 **Problema:** quem lê o artefato é o Captura, e não o Registros, que é o dono da consulta de registros. Isso cria uma dependência do Captura para a leitura do registro no front, e o detalhe depende de um serviço que deveria só escrever.
 
-**Próximo passo:** o Registros deve expor a imagem (`GET /records/:recordId/artifact`). Para isso, o registro precisa carregar a referência ao artefato (nome e tipo, e o local de leitura definido por contrato), gravada pela Captura. Decidir antes se o storage passa a ser compartilhado ou se o Registros recebe o conteúdo por evento. A rota do Captura é removida depois da migração.
+**Próximo passo:** o Registros deve expor a imagem (`GET /records/:recordId/artifact`). Para isso, o registro precisa carregar a referência ao artefato (nome e tipo, e o local de leitura definido por contrato), gravada pela Captura. Decidir antes se o storage passa a ser compartilhado ou se o Registros recebe o conteúdo por evento. As rotas `artifact` e `artifacts/:name` do Captura são removidas depois da migração, junto com o proxy correspondente no gateway.
 
 **Relacionado:** ADR-006, ADR-009, `docs/desvios/DESVIO-ADR006-registros-compartilhado.md`.
 

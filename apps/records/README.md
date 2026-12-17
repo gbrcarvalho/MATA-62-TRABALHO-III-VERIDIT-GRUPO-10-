@@ -193,12 +193,12 @@ pnpm --filter records build
 
 ### Variáveis de ambiente
 
-| Variável               | Padrão                  | Arquivo | Uso                                                |
-| ---------------------- | ----------------------- | ------- | -------------------------------------------------- |
-| `RECORDS_SERVICE_PORT` | `3002`                  | global  | Porta HTTP do serviço                              |
-| `FRONTEND_URL`         | `http://localhost:3000` | global  | Origem liberada no CORS                            |
-| `RECORDS_DB_PATH`      | `./database/records.json` | global | Arquivo de registros lido (compartilhado com a Captura) |
-| `RECORDS_SEED_PATH`    | `./database/seed.json`  | global  | Seed usado quando o arquivo de registros não existe |
+| Variável               | Padrão                    | Arquivo | Uso                                                     |
+| ---------------------- | ------------------------- | ------- | ------------------------------------------------------- |
+| `RECORDS_SERVICE_PORT` | `3002`                    | global  | Porta HTTP do serviço                                   |
+| `FRONTEND_URL`         | `http://localhost:3000`   | global  | Origem liberada no CORS                                 |
+| `RECORDS_DB_PATH`      | `./database/records.json` | global  | Arquivo de registros lido (compartilhado com a Captura) |
+| `RECORDS_SEED_PATH`    | `./database/seed.json`    | global  | Seed usado quando o arquivo de registros não existe     |
 
 Os scripts carregam `../../.env.global.dev` (compartilhado) e depois `.env.local.dev`, que hoje não tem variáveis privadas. O serviço não lê `JWT_SECRET`; a autenticação é responsabilidade do gateway.
 
@@ -208,8 +208,8 @@ Os scripts carregam `../../.env.global.dev` (compartilhado) e depois `.env.local
 
 | Script                           | O que cobre                                                     |
 | -------------------------------- | --------------------------------------------------------------- |
-| `pnpm --filter records test:e2e` | 19 testes e2e de REQ-12/REQ-13 com `AppModule` real + fake repo |
-| `pnpm --filter records test`     | 18 testes unitários de services, parser, filtro e repositório JSON |
+| `pnpm --filter records test:e2e` | Testes e2e de REQ-12/REQ-13 com `AppModule` real + fake repo    |
+| `pnpm --filter records test`     | Testes unitários de services, parser, filtro e repositório JSON |
 | `pnpm --filter records lint`     | Oxlint com type-aware em `src/` e `test/`                       |
 | `pnpm --filter records build`    | Build NestJS                                                    |
 
@@ -240,7 +240,7 @@ O teste híbrido usa o seed real para integração e um `FakeRecordsRepository` 
 
 ## Limitações conhecidas
 
-- O detalhe não traz a imagem. Ela é servida pelo Serviço de Captura em `GET /captures/:id/artifact` (via gateway), e a leitura do artefato deve passar para o Registros (ver `PENDING.md`, seção 9).
+- O detalhe não traz os artefatos (prints e vídeo). O web lê cada um deles no Serviço de Captura, em `GET /captures/:id/artifacts/:name` (via gateway); a rota antiga `GET /captures/:id/artifact` continua só como compatibilidade. A leitura deve passar para o Registros (ver `PENDING.md`, seção 9).
 - A listagem usada pelo web ainda carrega até 1000 registros para filtrar no navegador (ver `PENDING.md`, seção 10).
 
 Consulte [PENDING.md](PENDING.md) para persistência real, integridade no registro, caminho dos arquivos, `start:prod`, validação de query e demais dívidas técnicas.
