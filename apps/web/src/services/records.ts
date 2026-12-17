@@ -34,23 +34,3 @@ export async function fetchRecords(userId: string, params: FetchParams = {}): Pr
   }
 }
 
-// Nova função para iniciar e completar a captura
-export async function performCapture(): Promise<void> {
-  try {
-    // 1. Inicia a captura
-    const capture = await api<{ id: string }>('/captures', {
-      method: 'POST',
-    });
-
-    // 2. Simula o processamento (pode ser um setTimeout para dar feedback visual)
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    // 3. Completa a captura
-    await api(`/captures/${capture.id}/complete`, {
-      method: 'POST',
-    });
-  } catch (err) {
-    console.error('Erro no fluxo de captura:', err);
-    throw err;
-  }
-}

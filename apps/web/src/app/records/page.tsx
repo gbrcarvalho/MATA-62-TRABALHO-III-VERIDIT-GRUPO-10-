@@ -83,7 +83,8 @@ export default function RecordsPage() {
 
     try {
       // 1. Inicia a captura no backend
-      const { id } = await captureService.startCapture(targetUrl);
+      const defaultTitle = `${new URL(targetUrl).hostname} - ${new Date().toLocaleDateString('pt-BR')}`;
+      const { id } = await captureService.startCapture(targetUrl, defaultTitle);
       setCaptureStatus('Processando captura de tela...');
 
       // 2. Inicia o Polling (verifica o status a cada 2 segundos)
@@ -109,7 +110,7 @@ export default function RecordsPage() {
             setToastMessage('✅ Captura realizada com sucesso!');
             setTimeout(() => setToastMessage(''), 3000);
           } 
-          else if (statusRes.status === 'FAILED') {
+          else if (statusRes.status === 'INTERRUPTED') {
             clearInterval(pollingIntervalRef.current!);
             setIsCapturing(false);
             setCaptureStatus('');

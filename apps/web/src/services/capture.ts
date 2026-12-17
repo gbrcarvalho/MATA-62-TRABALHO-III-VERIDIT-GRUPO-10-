@@ -1,18 +1,19 @@
 // apps/web/src/services/capture.ts
 import { api } from '@/lib/api';
 
+export type CaptureStatus = 'RESERVED' | 'CAPTURING' | 'SEALING' | 'COMPLETED' | 'INTERRUPTED';
+
 export interface CaptureStatusResponse {
   id: string;
-  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
-  // Adicione outros campos que o Gabriel retornar (ex: recordId)
+  status: CaptureStatus;
 }
 
 export const captureService = {
-  // 1. Inicia a captura enviando a URL
-  startCapture: async (url: string): Promise<{ id: string }> => {
+  // 1. Inicia a captura de tela enviando URL e título
+  startCapture: async (url: string, title: string): Promise<{ id: string }> => {
     return api('/captures', {
       method: 'POST',
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, title, type: 'SCREENSHOT' }),
     });
   },
 
