@@ -5,6 +5,10 @@ import {
   TokenPayload,
   TokenVerificator,
 } from '../../domain/outbound-ports.js';
+import {
+  TokenAuthenticationError,
+  verifyAccessToken,
+} from './verify-access-token.js';
 
 export type AuthenticatedRequest = Request & { user: TokenPayload };
 
@@ -23,28 +27,14 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Missing or invalid Authorization header');
     }
 
-    let payload: TokenPayload;
-
     try {
-      payload = this.tokenVerificator.verify(token);
-    } catch {
-      throw new UnauthorizedException('Invalid or expired token');
+      request.user = verifyAccessToken(token, this.tokenVerificator, this.revokedTokenRepository);
+    } catch (error) {
+      if (error instanceof TokenAuthenticationError) {
+        throw new UnauthorizedException(error.reason);
+      }
+      throw error;
     }
-
-    if (
-      !payload.sub ||
-      !payload.jti ||
-      typeof payload.exp !== 'number' ||
-      typeof payload.type !== 'number'
-    ) {
-      throw new UnauthorizedException('Invalid token payload');
-    }
-
-    if (this.revokedTokenRepository.isRevoked(payload.jti)) {
-      throw new UnauthorizedException('Token is revoked');
-    }
-
-    request.user = payload;
 
     return true;
   }

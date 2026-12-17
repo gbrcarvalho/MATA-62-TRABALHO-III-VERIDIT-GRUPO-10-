@@ -52,6 +52,67 @@ export class CaptureController {
     res.send(Buffer.from(response.data));
   }
 
+  @Get(':id/artifacts/:name')
+  async artifactByName(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('name') name: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const response = await firstValueFrom(
+      this.http.get<ArrayBuffer>(
+        `${routes.captures.destiny}/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(name)}`,
+        { headers: this.userHeaders(request), responseType: 'arraybuffer' },
+      ),
+    );
+
+    res.setHeader('Content-Type', String(response.headers['content-type'] ?? 'application/octet-stream'));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(Buffer.from(response.data));
+  }
+
+  @Post(':id/screenshots')
+  @HttpCode(201)
+  async screenshot(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    const { data } = await firstValueFrom(
+      this.http.post(
+        `${routes.captures.destiny}/${encodeURIComponent(id)}/screenshots`,
+        undefined,
+        { headers: this.userHeaders(request) },
+      ),
+    );
+
+    return data;
+  }
+
+  @HttpCode(200)
+  @Post(':id/recording/start')
+  async startRecording(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    const { data } = await firstValueFrom(
+      this.http.post(
+        `${routes.captures.destiny}/${encodeURIComponent(id)}/recording/start`,
+        undefined,
+        { headers: this.userHeaders(request) },
+      ),
+    );
+
+    return data;
+  }
+
+  @HttpCode(200)
+  @Post(':id/recording/stop')
+  async stopRecording(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    const { data } = await firstValueFrom(
+      this.http.post(
+        `${routes.captures.destiny}/${encodeURIComponent(id)}/recording/stop`,
+        undefined,
+        { headers: this.userHeaders(request) },
+      ),
+    );
+
+    return data;
+  }
+
   @HttpCode(200)
   @Post(':id/complete')
   async complete(@Req() request: AuthenticatedRequest, @Param('id') id: string) {

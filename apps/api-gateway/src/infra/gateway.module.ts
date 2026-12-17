@@ -5,6 +5,7 @@ import { RecordsController } from './records/records.controller.js';
 import { CreditsController } from './credits/credits.controller.js';
 import { CreditsWebhookController } from './credits/credits-webhook.controller.js';
 import { CaptureController } from './capture/capture.controller.js';
+import { CaptureStreamProxy } from './capture/capture-stream.proxy.js';
 import { HttpModule } from '@nestjs/axios';
 import { APP_FILTER } from '@nestjs/core';
 import { GatewayExceptionFilter } from './gateway-exception.filter.js';
@@ -49,6 +50,7 @@ const httpTimeout =
     { provide: RevokedTokenRepository, useClass: InMemoryTokenRepository },
     AuthGuard,
     LogoutService,
+    CaptureStreamProxy,
   ],
 })
 export class GatewayModule {}

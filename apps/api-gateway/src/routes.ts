@@ -43,5 +43,6 @@ export const routes = {
     $: 'captures',
     destinyPort: CAPTURE_SERVICE_PORT,
     destiny: `http://localhost:${CAPTURE_SERVICE_PORT}/captures`,
+    wsDestiny: `ws://localhost:${CAPTURE_SERVICE_PORT}/captures`,
   },
 } as const;
