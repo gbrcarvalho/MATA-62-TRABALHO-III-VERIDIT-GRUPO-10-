@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Capture } from '../domain/capture.entity.js';
-import { CaptureStatus, CaptureType, CreditState } from '../domain/enums.js';
+import { CaptureStatus, CreditState } from '../domain/enums.js';
 import { InvalidCaptureTransition } from '../domain/errors.js';
 import { CaptureEngine } from '../domain/ports/capture-engine.js';
 import { CaptureRepository } from '../domain/ports/capture.repository.js';
@@ -37,7 +37,7 @@ export class InterruptCaptureService {
   async interrupt(capture: Capture, reason: string): Promise<Capture> {
     if (capture.status === CaptureStatus.INTERRUPTED) return capture;
 
-    await this.abortVideo(capture);
+    await this.abortSession(capture);
     capture.markInterrupted(reason);
     await this.settleRelease(capture);
     await syncRecord(this.records, capture, RECORD_STATUS.FAILED, capture.finishedAt);
@@ -46,11 +46,12 @@ export class InterruptCaptureService {
     return capture;
   }
 
-  private async abortVideo(capture: Capture): Promise<void> {
-    if (capture.type !== CaptureType.VIDEO || capture.status !== CaptureStatus.CAPTURING) return;
+  private async abortSession(capture: Capture): Promise<void> {
+    const session = this.engine.getSession(capture.id);
+    if (!session) return;
 
     try {
-      await this.engine.abortVideo(capture.id);
+      await session.abort();
     } catch (error) {
       capture.addEvent({ type: 'ERROR', message: errorMessage(error) });
     }

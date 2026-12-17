@@ -15,6 +15,7 @@ export type CaptureConfig = {
   creditsServiceUrl: string;
   httpTimeoutMs: number;
   maxDurationMinutes: number;
+  streamFps: number;
   reconcileIntervalMinutes: number;
   allowPrivateUrls: boolean;
   integritySecret: string;
@@ -71,6 +72,7 @@ export function loadCaptureConfig(env: NodeJS.ProcessEnv = process.env): Capture
       'CAPTURE_MAX_DURATION_MINUTES',
       10,
     ),
+    streamFps: parsePositiveInt(env.CAPTURE_STREAM_FPS, 'CAPTURE_STREAM_FPS', 10),
     reconcileIntervalMinutes: parsePositiveInt(
       env.CAPTURE_RECONCILE_INTERVAL_MINUTES,
       'CAPTURE_RECONCILE_INTERVAL_MINUTES',

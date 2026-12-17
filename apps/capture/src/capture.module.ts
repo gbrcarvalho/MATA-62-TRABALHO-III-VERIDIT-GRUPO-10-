@@ -10,12 +10,16 @@ import {
   SystemTimestampProvider,
   TimestampProvider,
 } from '@veridit/integrity';
+import { CaptureScreenshotService } from './application/capture-screenshot.service.js';
 import { CompleteCaptureService } from './application/complete-capture.service.js';
 import { ExpireStaleCapturesService } from './application/expire-stale-captures.service.js';
 import { GetCaptureService } from './application/get-capture.service.js';
 import { GetCaptureArtifactService } from './application/get-capture-artifact.service.js';
 import { InterruptCaptureService } from './application/interrupt-capture.service.js';
+import { OpenCaptureSessionService } from './application/open-capture-session.service.js';
 import { StartCaptureService } from './application/start-capture.service.js';
+import { StartRecordingService } from './application/start-recording.service.js';
+import { StopRecordingService } from './application/stop-recording.service.js';
 import { CaptureEngine } from './domain/ports/capture-engine.js';
 import { ArtifactStorage } from './domain/ports/artifact-storage.js';
 import { CaptureRepository } from './domain/ports/capture.repository.js';
@@ -66,6 +70,7 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
               headless: config.playwright.headless,
               timeoutMs: config.playwright.timeoutMs,
               workDirectory: join(tmpdir(), 'veridit-capture-work'),
+              fps: config.streamFps,
             })
           : new FakeCaptureEngine(),
       inject: [CAPTURE_CONFIG],
@@ -102,6 +107,10 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
     InterruptCaptureService,
     CompleteCaptureService,
     StartCaptureService,
+    OpenCaptureSessionService,
+    CaptureScreenshotService,
+    StartRecordingService,
+    StopRecordingService,
     GetCaptureService,
     GetCaptureArtifactService,
     ExpireStaleCapturesService,

@@ -4,14 +4,11 @@ import { Capture as CaptureEntity } from '../domain/capture.entity.js';
 import { CaptureType } from '../domain/enums.js';
 import { InvalidCaptureRequest, RecordsUnavailable } from '../domain/errors.js';
 import { assertValidCaptureUrl } from '../domain/capture-url.js';
-import { CaptureEngine, type CapturedArtifact } from '../domain/ports/capture-engine.js';
 import { CaptureRepository } from '../domain/ports/capture.repository.js';
 import { CaptureSettings } from '../domain/ports/capture-settings.js';
 import { CreditsGateway } from '../domain/ports/credits.gateway.js';
 import { IdGenerator } from '../domain/ports/id-generator.js';
 import { RECORD_STATUS, RecordStore } from '../domain/ports/record-store.js';
-import { errorMessage } from './error-message.js';
-import { CompleteCaptureService } from './complete-capture.service.js';
 import { InterruptCaptureService } from './interrupt-capture.service.js';
 import { syncRecord } from './record-sync.js';
 
@@ -34,8 +31,6 @@ export class StartCaptureService {
     private readonly captures: CaptureRepository,
     private readonly credits: CreditsGateway,
     private readonly records: RecordStore,
-    private readonly engine: CaptureEngine,
-    private readonly completeCapture: CompleteCaptureService,
     private readonly interruptCapture: InterruptCaptureService,
   ) {}
 
@@ -66,33 +61,6 @@ export class StartCaptureService {
     if (!recorded) {
       await this.interruptCapture.interrupt(capture, 'Serviço de Registros indisponível no início');
       throw new RecordsUnavailable();
-    }
-
-    capture.markCapturing();
-    await this.captures.save(capture);
-
-    return capture.type === CaptureType.SCREENSHOT
-      ? this.captureScreenshot(capture)
-      : this.startVideo(capture);
-  }
-
-  private async captureScreenshot(capture: Capture): Promise<Capture> {
-    let artifact: CapturedArtifact;
-
-    try {
-      artifact = await this.engine.captureScreenshot(capture.id, capture.url);
-    } catch (error) {
-      return this.interruptCapture.interrupt(capture, errorMessage(error));
-    }
-
-    return this.completeCapture.finish(capture, artifact);
-  }
-
-  private async startVideo(capture: Capture): Promise<Capture> {
-    try {
-      await this.engine.startVideo(capture.id, capture.url);
-    } catch (error) {
-      return this.interruptCapture.interrupt(capture, errorMessage(error));
     }
 
     return capture;

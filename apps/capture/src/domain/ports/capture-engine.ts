@@ -1,3 +1,5 @@
+import type { RemoteBrowserSession } from './remote-browser-session.js';
+
 export type CapturedArtifact = {
   name: string;
   mimeType: string;
@@ -5,8 +7,7 @@ export type CapturedArtifact = {
 };
 
 export abstract class CaptureEngine {
-  abstract captureScreenshot(captureId: string, url: string): Promise<CapturedArtifact>;
-  abstract startVideo(captureId: string, url: string): Promise<void>;
-  abstract stopVideo(captureId: string): Promise<CapturedArtifact>;
-  abstract abortVideo(captureId: string): Promise<void>;
+  abstract openSession(captureId: string, url: string): Promise<RemoteBrowserSession>;
+  abstract getSession(captureId: string): RemoteBrowserSession | undefined;
+  abstract abortAll(): Promise<void>;
 }

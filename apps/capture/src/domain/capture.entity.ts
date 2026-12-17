@@ -1,7 +1,12 @@
 import type { IntegrityManifest, SealedArtifact } from '@veridit/integrity';
 import type { CaptureEvent, CaptureEventType } from './capture-event.js';
 import { CaptureStatus, CaptureType, CreditState } from './enums.js';
-import { InvalidCaptureTransition } from './errors.js';
+import { InvalidCaptureTransition, InvalidRecordingTransition } from './errors.js';
+
+export type VideoMarkers = {
+  startMs: number;
+  endMs?: number;
+};
 
 export type CreateCaptureInput = {
   id: string;
@@ -24,11 +29,13 @@ export type CaptureSnapshot = {
   type: CaptureType;
   status: CaptureStatus;
   startedAt: string;
+  sessionStartedAt?: string;
   finishedAt?: string;
   reservationId?: string;
   creditState: CreditState;
   artifacts: SealedArtifact[];
   manifest?: IntegrityManifest;
+  videoMarkers?: VideoMarkers;
   recordSynced: boolean;
   events: CaptureEvent[];
   failureReason?: string;
@@ -77,11 +84,13 @@ export class Capture {
     readonly type: CaptureType,
     private _status: CaptureStatus,
     readonly startedAt: Date,
+    private _sessionStartedAt: Date | undefined,
     private _finishedAt: Date | undefined,
     private _reservationId: string | undefined,
     private _creditState: CreditState,
     private _artifacts: SealedArtifact[],
     private _manifest: IntegrityManifest | undefined,
+    private _videoMarkers: VideoMarkers | undefined,
     private _recordSynced: boolean,
     private _events: CaptureEvent[],
     private _failureReason: string | undefined,
@@ -100,8 +109,10 @@ export class Capture {
       input.startedAt ?? new Date(),
       undefined,
       undefined,
+      undefined,
       CreditState.NONE,
       [],
+      undefined,
       undefined,
       false,
       [],
@@ -128,11 +139,13 @@ export class Capture {
       snapshot.type,
       snapshot.status,
       new Date(snapshot.startedAt),
+      snapshot.sessionStartedAt ? new Date(snapshot.sessionStartedAt) : undefined,
       snapshot.finishedAt ? new Date(snapshot.finishedAt) : undefined,
       snapshot.reservationId,
       snapshot.creditState,
       snapshot.artifacts.map((artifact) => ({ ...artifact })),
       snapshot.manifest,
+      snapshot.videoMarkers ? { ...snapshot.videoMarkers } : undefined,
       snapshot.recordSynced,
       snapshot.events.map((event) => ({ ...event })),
       snapshot.failureReason,
@@ -145,6 +158,10 @@ export class Capture {
 
   get finishedAt(): Date | undefined {
     return this._finishedAt;
+  }
+
+  get sessionStartedAt(): Date | undefined {
+    return this._sessionStartedAt;
   }
 
   get reservationId(): string | undefined {
@@ -161,6 +178,14 @@ export class Capture {
 
   get manifest(): IntegrityManifest | undefined {
     return this._manifest;
+  }
+
+  get videoMarkers(): VideoMarkers | undefined {
+    return this._videoMarkers ? { ...this._videoMarkers } : undefined;
+  }
+
+  get hasArtifacts(): boolean {
+    return this._artifacts.length > 0;
   }
 
   get recordSynced(): boolean {
@@ -184,8 +209,11 @@ export class Capture {
     this._reservationId = reservationId;
   }
 
-  markCapturing(): void {
+  markCapturing(at: Date = new Date()): void {
+    if (this._status === CaptureStatus.CAPTURING) return;
+
     this.moveStatus(CaptureStatus.CAPTURING);
+    this._sessionStartedAt = at;
   }
 
   markSealing(): void {
@@ -205,10 +233,46 @@ export class Capture {
     this._finishedAt = new Date();
   }
 
-  sealArtifact(artifact: SealedArtifact, manifest: IntegrityManifest): void {
+  addArtifact(artifact: SealedArtifact): void {
+    if (this._artifacts.some((item) => item.name === artifact.name)) {
+      throw new InvalidRecordingTransition(`Artefato já adicionado: ${artifact.name}`);
+    }
+
     this._artifacts = [...this._artifacts, { ...artifact }];
+    this.addEvent({ type: 'ARTIFACT_ADDED', message: artifact.name });
+  }
+
+  sealAll(manifest: IntegrityManifest): void {
+    this._artifacts = manifest.artifacts.map((artifact) => ({ ...artifact }));
     this._manifest = manifest;
-    this.addEvent({ type: 'ARTIFACT_SEALED', message: artifact.name });
+
+    for (const artifact of manifest.artifacts) {
+      this.addEvent({ type: 'ARTIFACT_SEALED', message: artifact.name });
+    }
+  }
+
+  markRecordingStarted(startMs: number): void {
+    if (this._videoMarkers) {
+      if (this._videoMarkers.endMs === undefined) return;
+      throw new InvalidRecordingTransition('A gravação deste registro já foi encerrada');
+    }
+
+    this._videoMarkers = { startMs: Math.max(0, Math.round(startMs)) };
+    this.addEvent({ type: 'RECORDING_STARTED', message: `${this._videoMarkers.startMs}ms` });
+  }
+
+  markRecordingStopped(endMs: number): void {
+    if (!this._videoMarkers) {
+      throw new InvalidRecordingTransition('A gravação ainda não foi iniciada');
+    }
+
+    if (this._videoMarkers.endMs !== undefined) return;
+
+    this._videoMarkers = {
+      ...this._videoMarkers,
+      endMs: Math.max(this._videoMarkers.startMs, Math.round(endMs)),
+    };
+    this.addEvent({ type: 'RECORDING_STOPPED', message: `${this._videoMarkers.endMs}ms` });
   }
 
   markCreditCommitted(): void {
@@ -260,11 +324,13 @@ export class Capture {
       type: this.type,
       status: this._status,
       startedAt: this.startedAt.toISOString(),
+      sessionStartedAt: this._sessionStartedAt?.toISOString(),
       finishedAt: this._finishedAt?.toISOString(),
       reservationId: this._reservationId,
       creditState: this._creditState,
       artifacts: this.artifacts,
       manifest: this._manifest,
+      videoMarkers: this.videoMarkers,
       recordSynced: this._recordSynced,
       events: this.events,
       failureReason: this._failureReason,

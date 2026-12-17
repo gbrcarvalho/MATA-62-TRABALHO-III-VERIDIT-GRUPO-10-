@@ -97,3 +97,24 @@ export class ArtifactAlreadyExists extends ArtifactStorageError {
     this.name = 'ArtifactAlreadyExists';
   }
 }
+
+export class CaptureSessionNotFound extends Error {
+  constructor(id: string) {
+    super(`Sessão interativa não está aberta para a captura: ${id}`);
+    this.name = 'CaptureSessionNotFound';
+  }
+}
+
+export class EmptyCapture extends Error {
+  constructor(id: string) {
+    super(`Captura sem artefatos para concluir: ${id}`);
+    this.name = 'EmptyCapture';
+  }
+}
+
+export class InvalidRecordingTransition extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidRecordingTransition';
+  }
+}

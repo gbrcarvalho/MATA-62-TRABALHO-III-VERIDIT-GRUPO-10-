@@ -11,11 +11,14 @@ import {
   UnauthorizedException,
   UseFilters,
 } from '@nestjs/common';
+import { CaptureScreenshotService } from '../../application/capture-screenshot.service.js';
 import { CompleteCaptureService } from '../../application/complete-capture.service.js';
 import { GetCaptureArtifactService } from '../../application/get-capture-artifact.service.js';
 import { GetCaptureService } from '../../application/get-capture.service.js';
 import { InterruptCaptureService } from '../../application/interrupt-capture.service.js';
 import { StartCaptureService } from '../../application/start-capture.service.js';
+import { StartRecordingService } from '../../application/start-recording.service.js';
+import { StopRecordingService } from '../../application/stop-recording.service.js';
 import { CaptureExceptionFilter } from '../filters/capture-exception.filter.js';
 import { CreateCaptureDto } from '../dtos/create-capture.dto.js';
 import { toCaptureResponse, type CaptureResponseDto } from '../dtos/capture-response.dto.js';
@@ -29,6 +32,9 @@ export class CaptureController {
     private readonly startCapture: StartCaptureService,
     private readonly getCapture: GetCaptureService,
     private readonly getCaptureArtifact: GetCaptureArtifactService,
+    private readonly captureScreenshot: CaptureScreenshotService,
+    private readonly startRecording: StartRecordingService,
+    private readonly stopRecording: StopRecordingService,
     private readonly completeCapture: CompleteCaptureService,
     private readonly interruptCapture: InterruptCaptureService,
   ) {}
@@ -70,6 +76,48 @@ export class CaptureController {
     const file = await this.getCaptureArtifact.execute(readUserId(userId), id);
 
     return new StreamableFile(file.bytes, { type: file.mimeType, disposition: 'inline' });
+  }
+
+  @Get(':id/artifacts/:name')
+  async artifactByName(
+    @Headers('x-user-id') userId: string | undefined,
+    @Param('id') id: string,
+    @Param('name') name: string,
+  ): Promise<StreamableFile> {
+    const file = await this.getCaptureArtifact.execute(readUserId(userId), id, name);
+
+    return new StreamableFile(file.bytes, { type: file.mimeType, disposition: 'inline' });
+  }
+
+  @Post(':id/screenshots')
+  @HttpCode(HttpStatus.CREATED)
+  async screenshot(
+    @Headers('x-user-id') userId: string | undefined,
+    @Param('id') id: string,
+  ) {
+    return this.captureScreenshot.execute(readUserId(userId), id);
+  }
+
+  @Post(':id/recording/start')
+  @HttpCode(HttpStatus.OK)
+  async recordStart(
+    @Headers('x-user-id') userId: string | undefined,
+    @Param('id') id: string,
+  ): Promise<CaptureResponseDto> {
+    const capture = await this.startRecording.execute(readUserId(userId), id);
+
+    return toCaptureResponse(capture);
+  }
+
+  @Post(':id/recording/stop')
+  @HttpCode(HttpStatus.OK)
+  async recordStop(
+    @Headers('x-user-id') userId: string | undefined,
+    @Param('id') id: string,
+  ): Promise<CaptureResponseDto> {
+    const capture = await this.stopRecording.execute(readUserId(userId), id);
+
+    return toCaptureResponse(capture);
   }
 
   @Post(':id/complete')

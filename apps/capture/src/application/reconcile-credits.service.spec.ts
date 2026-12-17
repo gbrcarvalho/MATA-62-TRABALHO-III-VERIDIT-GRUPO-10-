@@ -10,6 +10,7 @@ import { InMemoryRecordStore } from '../infra/records/in-memory-record-store.js'
 import { FixedTimestampProvider, SequenceIdGenerator } from '../../test/support/fixtures.js';
 import { CompleteCaptureService } from './complete-capture.service.js';
 import { InterruptCaptureService } from './interrupt-capture.service.js';
+import { OpenCaptureSessionService } from './open-capture-session.service.js';
 import { ReconcileCreditsService } from './reconcile-credits.service.js';
 import { StartCaptureService, type StartCaptureInput } from './start-capture.service.js';
 
@@ -28,6 +29,7 @@ describe('ReconcileCreditsService', () => {
   let captures: InMemoryCaptureRepository;
   let credits: InMemoryCreditsGateway;
   let start: StartCaptureService;
+  let openSession: OpenCaptureSessionService;
   let complete: CompleteCaptureService;
   let interrupt: InterruptCaptureService;
   let reconcile: ReconcileCreditsService;
@@ -57,15 +59,21 @@ describe('ReconcileCreditsService', () => {
       captures,
       credits,
       records,
-      engine,
-      complete,
       interrupt,
     );
+    openSession = new OpenCaptureSessionService(captures, engine);
     reconcile = new ReconcileCreditsService(captures, credits);
   });
 
-  it('confirma o débito pendente quando o Créditos volta', async () => {
+  async function startedAndOpen() {
     const started = await start.execute(videoInput);
+    await openSession.execute('user-1', started.id);
+
+    return started;
+  }
+
+  it('confirma o débito pendente quando o Créditos volta', async () => {
+    const started = await startedAndOpen();
     credits.setUnavailable(true);
     await complete.execute('user-1', started.id);
     credits.setUnavailable(false);
@@ -75,7 +83,7 @@ describe('ReconcileCreditsService', () => {
   });
 
   it('mantém o débito pendente enquanto o Créditos continua fora', async () => {
-    const started = await start.execute(videoInput);
+    const started = await startedAndOpen();
     credits.setUnavailable(true);
     await complete.execute('user-1', started.id);
 
@@ -84,7 +92,7 @@ describe('ReconcileCreditsService', () => {
   });
 
   it('marca como não liquidado quando a reserva expirou', async () => {
-    const started = await start.execute(videoInput);
+    const started = await startedAndOpen();
     credits.setUnavailable(true);
     await complete.execute('user-1', started.id);
     credits.setUnavailable(false);

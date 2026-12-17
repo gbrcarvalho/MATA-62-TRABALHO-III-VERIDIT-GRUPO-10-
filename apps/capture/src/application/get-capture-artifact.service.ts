@@ -16,9 +16,15 @@ export class GetCaptureArtifactService {
     private readonly storage: ArtifactStorage,
   ) {}
 
-  async execute(userId: string, captureId: string): Promise<CaptureArtifactFile> {
+  async execute(
+    userId: string,
+    captureId: string,
+    name?: string,
+  ): Promise<CaptureArtifactFile> {
     const capture = await findOwnedCapture(this.captures, userId, captureId);
-    const artifact = capture.artifacts.find((item) => item.mimeType.startsWith('image/'));
+    const artifact = name
+      ? capture.artifacts.find((item) => item.name === name)
+      : capture.artifacts.find((item) => item.mimeType.startsWith('image/'));
 
     if (!artifact) throw new ArtifactNotFound(captureId);
 

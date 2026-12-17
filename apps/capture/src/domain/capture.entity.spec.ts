@@ -173,16 +173,41 @@ describe('Capture: estado do crédito', () => {
 });
 
 describe('Capture: artefato e registro', () => {
-  it('guarda o artefato e o manifesto selados', () => {
+  it('adiciona artefatos intermediários sem repetir nome', () => {
+    const capture = newCapture();
+    capture.markCapturing();
+
+    capture.addArtifact(artifact);
+
+    expect(capture.artifacts).toEqual([artifact]);
+    expect(capture.hasArtifacts).toBe(true);
+    expect(capture.events.some((event) => event.type === 'ARTIFACT_ADDED')).toBe(true);
+    expect(() => capture.addArtifact(artifact)).toThrow();
+  });
+
+  it('guarda os artefatos e o manifesto selados', () => {
     const capture = newCapture();
     capture.markCapturing();
     capture.markSealing();
 
-    capture.sealArtifact(artifact, manifest);
+    capture.sealAll({
+      ...manifest,
+      artifacts: [artifact],
+    });
 
     expect(capture.artifacts).toEqual([artifact]);
-    expect(capture.manifest).toEqual(manifest);
+    expect(capture.manifest?.artifacts).toEqual([artifact]);
     expect(capture.events.some((event) => event.type === 'ARTIFACT_SEALED')).toBe(true);
+  });
+
+  it('marca o início e o fim da gravação em ms', () => {
+    const capture = newCapture();
+    capture.markCapturing();
+
+    capture.markRecordingStarted(1000);
+    capture.markRecordingStopped(3500);
+
+    expect(capture.videoMarkers).toEqual({ startMs: 1000, endMs: 3500 });
   });
 
   it('marca registro pendente e depois sincronizado', () => {
@@ -203,7 +228,7 @@ describe('Capture: snapshot', () => {
     const capture = newCapture();
     capture.markCapturing();
     capture.markSealing();
-    capture.sealArtifact(artifact, manifest);
+    capture.sealAll({ ...manifest, artifacts: [artifact] });
     capture.markCompleted(new Date('2026-12-08T12:00:02.000Z'));
     capture.markCommitPending('offline');
 
