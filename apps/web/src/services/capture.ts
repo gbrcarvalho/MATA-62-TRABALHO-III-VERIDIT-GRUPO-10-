@@ -1,11 +1,29 @@
 // apps/web/src/services/capture.ts
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 
 export type CaptureStatus = 'RESERVED' | 'CAPTURING' | 'SEALING' | 'COMPLETED' | 'INTERRUPTED';
 
 export interface CaptureStatusResponse {
   id: string;
   status: CaptureStatus;
+}
+
+export function captureErrorMessage(err: unknown): string {
+  if (!(err instanceof ApiError)) {
+    return 'Não foi possível conectar ao servidor. Tente novamente.';
+  }
+  switch (err.status) {
+    case 400:
+      return err.message;
+    case 401:
+      return 'Sua sessão expirou. Faça login novamente.';
+    case 422:
+      return 'Saldo insuficiente. Compre mais créditos para capturar.';
+    case 502:
+      return 'O serviço de captura ou de créditos está indisponível. Tente novamente mais tarde.';
+    default:
+      return err.message;
+  }
 }
 
 export const captureService = {

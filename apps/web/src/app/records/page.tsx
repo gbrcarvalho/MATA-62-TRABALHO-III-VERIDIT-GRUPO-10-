@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRecords } from '@/services/records';
-import { captureService } from '@/services/capture'; // 👈 Importando o novo serviço
+import { captureService, captureErrorMessage } from '@/services/capture';
 import { Header } from '@/components/Header';
 import type { Record } from '@/types/record';
 
@@ -146,14 +146,16 @@ export default function RecordsPage() {
         } catch (err) {
           clearInterval(pollingIntervalRef.current!);
           setIsCapturing(false);
-          setToastMessage('❌ Erro de conexão com o serviço de captura.');
+          setToastMessage(`❌ ${captureErrorMessage(err)}`);
+          setTimeout(() => setToastMessage(''), 3000);
         }
       }, 2000);
 
     } catch (err) {
       setIsCapturing(false);
       setCaptureStatus('');
-      setToastMessage('❌ Erro ao iniciar a captura.');
+      setToastMessage(`❌ ${captureErrorMessage(err)}`);
+      setTimeout(() => setToastMessage(''), 3000);
     }
   }
 
