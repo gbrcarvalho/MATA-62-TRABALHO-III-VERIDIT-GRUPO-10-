@@ -62,6 +62,7 @@ Nas rotas de registros, o gateway injeta `X-User-Id` com o `sub` do token. O Ser
 | `GET`  | `/captures/:id`                          | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id`                 |
 | `POST` | `/captures/:id/complete`                 | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/complete`       |
 | `POST` | `/captures/:id/interrupt`                | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/interrupt`      |
+| `GET`  | `/captures/:id/artifact`                 | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id/artifact` (binário, sem JSON) |
 
 A listagem de registros repassa os query params recebidos (`page`, `pageSize`, `status` etc.) ao Serviço de Registros.
 

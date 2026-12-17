@@ -54,6 +54,7 @@ CAPTURE_ENGINE=playwright pnpm --filter capture start:dev
 | `GET`  | `/captures/:id`           | `X-User-Id`                                | `200`; `404` para captura de outro usuário                                                                  |
 | `POST` | `/captures/:id/complete`  | `X-User-Id`                                | `200` (idempotente se já concluída); `409` se interrompida; `502` se o registro não for gravado (repetível) |
 | `POST` | `/captures/:id/interrupt` | `X-User-Id`                                | `200` (idempotente); `409` se concluída                                                                     |
+| `GET`  | `/captures/:id/artifact` | `X-User-Id`                                | `200` com a imagem (`image/png`); `404` se a captura não for do usuário ou não tiver imagem                 |
 
 Erros seguem o formato `{ statusCode, error, message }`.
 
