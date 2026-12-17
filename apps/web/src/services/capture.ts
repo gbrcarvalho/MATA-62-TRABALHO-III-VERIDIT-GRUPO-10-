@@ -1,5 +1,5 @@
 // apps/web/src/services/capture.ts
-import { api, ApiError } from '@/lib/api';
+import { api, apiBlob, ApiError } from '@/lib/api';
 
 export type CaptureStatus = 'RESERVED' | 'CAPTURING' | 'SEALING' | 'COMPLETED' | 'INTERRUPTED';
 
@@ -44,6 +44,11 @@ export const captureService = {
       method: 'POST',
       body: JSON.stringify({ url, title, type: 'SCREENSHOT' }),
     });
+  },
+
+  // Imagem capturada (o id do registro é o id da captura)
+  getImageBlob: (captureId: string): Promise<Blob> => {
+    return apiBlob(`/captures/${encodeURIComponent(captureId)}/artifact`);
   },
 
   // 2. Verifica o status (usado no polling)
