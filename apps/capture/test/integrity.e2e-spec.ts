@@ -7,6 +7,7 @@ import { ManifestSigner, sha256, verifyManifest, type IntegrityManifest } from '
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { OpenCaptureSessionService } from '../src/application/open-capture-session.service.js';
 import { ArtifactStorage } from '../src/domain/ports/artifact-storage.js';
 import { CreditsGateway } from '../src/domain/ports/credits.gateway.js';
 import { RecordStore } from '../src/domain/ports/record-store.js';
@@ -52,32 +53,44 @@ describe('integridade dos artefatos (e2e) — ADR-009', () => {
     delete process.env.INTEGRITY_SIGNING_SECRET;
   });
 
-  it('o artefato gravado confere com o hash do manifesto e a assinatura valida', async () => {
-    const response = await request(app.getHttpServer())
+  async function captureScreenshot(title: string): Promise<{ id: string; manifest: IntegrityManifest }> {
+    const created = await request(app.getHttpServer())
       .post('/captures')
       .set(headers())
-      .send({ url: 'https://exemplo.com', title: 'Prova', type: 'SCREENSHOT' })
+      .send({ url: 'https://exemplo.com', title, type: 'VIDEO' })
       .expect(201);
 
-    const manifest = response.body.manifest as IntegrityManifest;
+    await app.get(OpenCaptureSessionService).execute(USER, created.body.id);
+    await request(app.getHttpServer())
+      .post(`/captures/${created.body.id}/screenshots`)
+      .set(headers())
+      .expect(201);
+    const completed = await request(app.getHttpServer())
+      .post(`/captures/${created.body.id}/complete`)
+      .set(headers())
+      .expect(200);
+
+    return { id: created.body.id, manifest: completed.body.manifest as IntegrityManifest };
+  }
+
+  it('cada artefato gravado confere com o hash do manifesto e a assinatura valida', async () => {
+    const { id, manifest } = await captureScreenshot('Prova');
     const storage = app.get(ArtifactStorage);
     const signer = app.get(ManifestSigner);
 
-    const bytes = await storage.read(response.body.id, 'capture.png');
+    const image = manifest.artifacts.find((artifact) => artifact.name === 'screenshot-001.png');
+    expect(image).toBeDefined();
 
-    expect(sha256(bytes)).toBe(manifest.artifacts[0].sha256);
-    expect(bytes.length).toBe(manifest.artifacts[0].size);
+    const bytes = await storage.read(id, image!.name);
+    expect(sha256(bytes)).toBe(image!.sha256);
+    expect(bytes.length).toBe(image!.size);
     expect(verifyManifest(manifest, signer)).toBe(true);
   });
 
   it('detecta adulteração do manifesto', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/captures')
-      .set(headers())
-      .send({ url: 'https://exemplo.com', title: 'Adulterada', type: 'SCREENSHOT' })
-      .expect(201);
+    const { manifest } = await captureScreenshot('Adulterada');
+    const tampered = structuredClone(manifest);
 
-    const tampered = structuredClone(response.body.manifest) as IntegrityManifest;
     tampered.artifacts[0].sha256 = '0'.repeat(64);
 
     expect(verifyManifest(tampered, app.get(ManifestSigner))).toBe(false);

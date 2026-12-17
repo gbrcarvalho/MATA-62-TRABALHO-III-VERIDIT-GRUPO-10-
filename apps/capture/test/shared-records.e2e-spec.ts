@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { OpenCaptureSessionService } from '../src/application/open-capture-session.service.js';
 import { CreditsGateway } from '../src/domain/ports/credits.gateway.js';
 import { InMemoryCreditsGateway } from '../src/infra/gateways/in-memory-credits.gateway.js';
 
@@ -80,6 +81,16 @@ describe('registros compartilhados (e2e) — desvio da ADR-006', () => {
       .send({ url: 'https://exemplo.com', title: 'Compartilhado', type: 'SCREENSHOT' })
       .expect(201);
 
+    await app.get(OpenCaptureSessionService).execute(USER, response.body.id);
+    await request(app.getHttpServer())
+      .post(`/captures/${response.body.id}/screenshots`)
+      .set(headers())
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/captures/${response.body.id}/complete`)
+      .set(headers())
+      .expect(200);
+
     const records = JSON.parse(await readFile(recordsPath, 'utf-8'));
     const written = records.find(
       (record: { recordId: string }) => record.recordId === response.body.id,
@@ -90,9 +101,9 @@ describe('registros compartilhados (e2e) — desvio da ADR-006', () => {
       userId: USER,
       title: 'Compartilhado',
       status: 1,
-      dataType: ['IMAGE'],
+      dataType: ['IMAGE', 'VIDEO'],
       nOfImages: 1,
-      nOfVideos: 0,
+      nOfVideos: 1,
     });
     expect(written.finishedAt).not.toBe('');
     expect(await readFile(seedPath, 'utf-8')).toBe(SEED);
@@ -115,6 +126,6 @@ describe('registros compartilhados (e2e) — desvio da ADR-006', () => {
       (record: { recordId: string }) => record.recordId === response.body.id,
     );
 
-    expect(written).toMatchObject({ status: 2, dataType: ['VIDEO'], nOfVideos: 1 });
+    expect(written).toMatchObject({ status: 2, dataType: ['VIDEO'], nOfVideos: 0 });
   });
 });

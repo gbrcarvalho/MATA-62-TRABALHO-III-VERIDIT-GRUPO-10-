@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { OpenCaptureSessionService } from '../src/application/open-capture-session.service.js';
 import { CreditsGateway } from '../src/domain/ports/credits.gateway.js';
 import { RecordStore } from '../src/domain/ports/record-store.js';
 import { InMemoryCreditsGateway } from '../src/infra/gateways/in-memory-credits.gateway.js';
@@ -119,10 +120,14 @@ describe('POST /captures/:id/interrupt (e2e) — REQ-09', () => {
     const created = await request(server())
       .post('/captures')
       .set(headers())
-      .send({ url: 'https://exemplo.com', title: 'Pronta', type: 'SCREENSHOT' })
+      .send({ url: 'https://exemplo.com', title: 'Pronta', type: 'VIDEO' })
       .expect(201);
 
-    expect(created.body.status).toBe('COMPLETED');
+    await app.get(OpenCaptureSessionService).execute(USER, created.body.id);
+    await request(server())
+      .post(`/captures/${created.body.id}/complete`)
+      .set(headers())
+      .expect(200);
 
     await request(server())
       .post(`/captures/${created.body.id}/interrupt`)

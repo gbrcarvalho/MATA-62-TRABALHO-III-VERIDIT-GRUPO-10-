@@ -34,6 +34,7 @@ import {
 } from './infra/config/capture.config.js';
 import { CaptureController } from './infra/controllers/capture.controller.js';
 import { CaptureExpiryScheduler } from './infra/schedulers/capture-expiry.scheduler.js';
+import { CaptureStreamServer } from './infra/stream/capture-stream.server.js';
 import { FakeCaptureEngine } from './infra/engine/fake-capture.engine.js';
 import { PlaywrightCaptureEngine } from './infra/engine/playwright-capture.engine.js';
 import { HttpCreditsGateway } from './infra/gateways/http-credits.gateway.js';
@@ -71,6 +72,7 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
               timeoutMs: config.playwright.timeoutMs,
               workDirectory: join(tmpdir(), 'veridit-capture-work'),
               fps: config.streamFps,
+              allowPrivateUrls: config.allowPrivateUrls,
             })
           : new FakeCaptureEngine(),
       inject: [CAPTURE_CONFIG],
@@ -115,6 +117,7 @@ import { LocalImmutableArtifactStorage } from './infra/storage/local-immutable-a
     GetCaptureArtifactService,
     ExpireStaleCapturesService,
     CaptureExpiryScheduler,
+    CaptureStreamServer,
     ReconcileCreditsService,
     ReconciliationScheduler,
     ReconcileRecordsService,

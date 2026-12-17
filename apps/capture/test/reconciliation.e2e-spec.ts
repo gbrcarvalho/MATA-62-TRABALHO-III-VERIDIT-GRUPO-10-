@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { OpenCaptureSessionService } from '../src/application/open-capture-session.service.js';
 import { ReconcileCreditsService } from '../src/application/reconcile-credits.service.js';
 import { CreditsGateway } from '../src/domain/ports/credits.gateway.js';
 import { RecordStore } from '../src/domain/ports/record-store.js';
@@ -69,6 +70,8 @@ describe('reconciliação de créditos (e2e) — ADR-011 / desvio de débito pen
       .set(headers())
       .send({ url: 'https://exemplo.com', title: 'Vídeo', type: 'VIDEO' })
       .expect(201);
+
+    await app.get(OpenCaptureSessionService).execute(USER, response.body.id);
 
     const reservationId = Object.keys(credits.reservationStates).pop()!;
     return { id: response.body.id, reservationId };

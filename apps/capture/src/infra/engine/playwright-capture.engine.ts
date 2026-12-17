@@ -1,5 +1,6 @@
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { assertValidCaptureUrl } from '../../domain/capture-url.js';
 import { CaptureEngineError } from '../../domain/errors.js';
 import { CaptureEngine } from '../../domain/ports/capture-engine.js';
 import {
@@ -38,12 +39,17 @@ export type PlaywrightKeyboard = {
   insertText(text: string): Promise<void>;
 };
 
+export type PlaywrightPopup = {
+  close(): Promise<void>;
+};
+
 export type PlaywrightPage = {
   goto(url: string, options: { waitUntil: 'load'; timeout: number }): Promise<unknown>;
   screenshot(options: { fullPage: boolean }): Promise<Uint8Array>;
   video(): PlaywrightVideo | null;
   mouse: PlaywrightMouse;
   keyboard: PlaywrightKeyboard;
+  on?(event: 'popup', listener: (popup: PlaywrightPopup) => void): void;
 };
 
 export type ScreencastFrameParams = {
@@ -58,9 +64,24 @@ export type PlaywrightCdpSession = {
   detach(): Promise<void>;
 };
 
+export type PlaywrightRequest = {
+  url(): string;
+  isNavigationRequest(): boolean;
+};
+
+export type PlaywrightRoute = {
+  request(): PlaywrightRequest;
+  continue(): Promise<void>;
+  abort(): Promise<void>;
+};
+
 export type PlaywrightContext = {
   newPage(): Promise<PlaywrightPage>;
   newCDPSession(page: PlaywrightPage): Promise<PlaywrightCdpSession>;
+  route?(
+    url: string,
+    handler: (route: PlaywrightRoute) => Promise<void> | void,
+  ): Promise<void>;
   close(): Promise<void>;
 };
 
@@ -68,6 +89,7 @@ export type PlaywrightBrowser = {
   newContext(options: {
     recordVideo: { dir: string; size: { width: number; height: number } };
     viewport: { width: number; height: number };
+    acceptDownloads?: boolean;
   }): Promise<PlaywrightContext>;
   close(): Promise<void>;
 };
@@ -83,6 +105,7 @@ export type PlaywrightEngineOptions = {
   timeoutMs: number;
   workDirectory: string;
   fps: number;
+  allowPrivateUrls?: boolean;
 };
 
 const INSTALL_HINT =
@@ -296,8 +319,13 @@ export class PlaywrightCaptureEngine extends CaptureEngine {
       const context = await browser.newContext({
         recordVideo: { dir: directory, size: SESSION_VIEWPORT },
         viewport: SESSION_VIEWPORT,
+        acceptDownloads: false,
       });
+      await this.installNavigationGuard(context);
       const page = await context.newPage();
+      page.on?.('popup', (popup) => {
+        void popup.close().catch(() => undefined);
+      });
       await page.goto(url, { waitUntil: 'load', timeout: this.options.timeoutMs });
       const cdp = await context.newCDPSession(page);
 
@@ -336,6 +364,23 @@ export class PlaywrightCaptureEngine extends CaptureEngine {
     }
   }
 
+  private async installNavigationGuard(context: PlaywrightContext): Promise<void> {
+    if (!context.route) return;
+
+    const allowPrivate = this.options.allowPrivateUrls ?? false;
+
+    await context.route('**/*', async (route) => {
+      const request = route.request();
+
+      if (request.isNavigationRequest() && !isAllowedNavigation(request.url(), allowPrivate)) {
+        await route.abort().catch(() => undefined);
+        return;
+      }
+
+      await route.continue().catch(() => undefined);
+    });
+  }
+
   private async launch(): Promise<PlaywrightBrowser> {
     let module: PlaywrightModule;
 
@@ -357,5 +402,14 @@ export class PlaywrightCaptureEngine extends CaptureEngine {
 
     const reason = error instanceof Error ? error.message : String(error);
     return new CaptureEngineError(`Falha na ${step}: ${reason}`);
+  }
+}
+
+function isAllowedNavigation(url: string, allowPrivate: boolean): boolean {
+  try {
+    assertValidCaptureUrl(url, allowPrivate);
+    return true;
+  } catch {
+    return false;
   }
 }

@@ -98,7 +98,7 @@ describe('POST /captures (e2e) — REQ-08 / REQ-11a', () => {
       .expect(400);
   });
 
-  it('conclui uma captura de tela e grava o registro', async () => {
+  it('reserva o crédito, cria a captura RESERVED e o registro em andamento', async () => {
     const response = await request(server())
       .post('/captures')
       .set(headers())
@@ -106,29 +106,27 @@ describe('POST /captures (e2e) — REQ-08 / REQ-11a', () => {
       .expect(201);
 
     expect(response.body).toMatchObject({
-      status: 'COMPLETED',
-      creditState: 'COMMITTED',
+      status: 'RESERVED',
+      creditState: 'RESERVED',
       type: 'SCREENSHOT',
       recordId: response.body.id,
+      artifacts: [],
+      manifest: null,
+      videoMarkers: null,
     });
-    expect(response.body.artifacts[0]).toMatchObject({
-      name: 'capture.png',
-      mimeType: 'image/png',
-    });
-    expect(response.body.manifest.artifacts).toHaveLength(1);
 
     const record = await records.findById(response.body.id);
-    expect(record).toMatchObject({ status: 1, dataType: ['IMAGE'] });
+    expect(record).toMatchObject({ status: 0, dataType: ['IMAGE'], finishedAt: '' });
   });
 
-  it('inicia uma gravação em CAPTURING', async () => {
+  it('aceita type VIDEO sem capturar nada na criação', async () => {
     const response = await request(server())
       .post('/captures')
       .set(headers())
       .send({ url: 'https://exemplo.com', title: 'Vídeo', type: 'VIDEO' })
       .expect(201);
 
-    expect(response.body).toMatchObject({ status: 'CAPTURING', creditState: 'RESERVED' });
+    expect(response.body).toMatchObject({ status: 'RESERVED', creditState: 'RESERVED' });
   });
 
   it('responde 422 sem saldo e não persiste a captura', async () => {
