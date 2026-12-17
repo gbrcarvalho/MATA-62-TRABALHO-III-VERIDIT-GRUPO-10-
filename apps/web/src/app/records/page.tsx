@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRecords } from '@/services/records';
-import { captureService, captureErrorMessage } from '@/services/capture';
+import { captureService, captureErrorMessage, isHttpUrl } from '@/services/capture';
 import { Header } from '@/components/Header';
 import type { Record } from '@/types/record';
 
@@ -85,6 +85,12 @@ export default function RecordsPage() {
   async function handleStartCapture(e: React.FormEvent) {
     e.preventDefault();
     if (!targetUrl || !targetTitle.trim()) return;
+
+    if (!isHttpUrl(targetUrl)) {
+      setToastMessage('❌ Informe uma URL completa começando com http:// ou https://');
+      setTimeout(() => setToastMessage(''), 3000);
+      return;
+    }
 
     if (credits <= 0) {
       setToastMessage('❌ Saldo insuficiente! Compre mais créditos.');

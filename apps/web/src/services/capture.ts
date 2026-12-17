@@ -8,6 +8,15 @@ export interface CaptureStatusResponse {
   status: CaptureStatus;
 }
 
+export function isHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function captureErrorMessage(err: unknown): string {
   if (!(err instanceof ApiError)) {
     return 'Não foi possível conectar ao servidor. Tente novamente.';
