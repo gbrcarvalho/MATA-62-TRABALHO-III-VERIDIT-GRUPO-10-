@@ -1,4 +1,4 @@
-# Trabalho III - Implementação de 30% do sistema Veridit
+# Trabalho III - Implementação de 87% do sistema Veridit
 
 Esta é a implementação do sistema Veridit a partir das decisões arquiteturais do grupo 1, conforme registrado na documentação em `/docs/adrs`. Dos 16 requisitos, foram implementados 14 (REQ-01 a REQ-13, com REQ-11 dividido em REQ-11a e REQ-11b), conforme os diagramas em `/docs/diagrams`. A recuperação de senha (REQ-02) tem a API implementada no Serviço de Contas, com proxy no gateway (`/auth/forgot-password` e `/auth/reset-password`) e páginas no web (`/forgot-password` e `/reset-password`).
 
@@ -9,7 +9,7 @@ Por se tratar de uma equipe iniciante, cujos integrantes não dominavam toda a s
 | Requisito | Descrição                                         | Diagrama de fluxo                               | Diagrama de sequência                                   |
 | --------- | ------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------- |
 | REQ-01    | Cadastrar usuário                                 | [fluxo-req-01](docs/diagrams/fluxo-req-01.md)   | [sequencia-req-01](docs/diagrams/sequencia-req-01.md)   |
-| REQ-02    | Recuperar senha (API no Contas; proxy no gateway) | [fluxo-req-02](docs/diagrams/fluxo-req-02.md)   | [sequencia-req-02](docs/diagrams/sequencia-req-02.md)   |
+| REQ-02    | Recuperar senha                                   | [fluxo-req-02](docs/diagrams/fluxo-req-02.md)   | [sequencia-req-02](docs/diagrams/sequencia-req-02.md)   |
 | REQ-03    | Logar no sistema                                  | [fluxo-req-03](docs/diagrams/fluxo-req-03.md)   | [sequencia-req-03](docs/diagrams/sequencia-req-03.md)   |
 | REQ-04    | Sair do sistema                                   | [fluxo-req-04](docs/diagrams/fluxo-req-04.md)   | [sequencia-req-04](docs/diagrams/sequencia-req-04.md)   |
 | REQ-05    | Comprar créditos                                  | [fluxo-req-05](docs/diagrams/fluxo-req-05.md)   | [sequencia-req-05](docs/diagrams/sequencia-req-05.md)   |
@@ -29,7 +29,7 @@ Seguimos o estilo arquitetural (Service-Based Architecture) definida pelo [grupo
 
 | Serviço                 | Pasta                | Requisitos atendidos                              | Diagrama UML                                            |
 | ----------------------- | -------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| Serviço de Contas       | `apps/accounts`      | REQ-01, REQ-02 (API), REQ-03                      | [uml-accounts](docs/diagrams/uml-accounts.md)           |
+| Serviço de Contas       | `apps/accounts`      | REQ-01, REQ-02, REQ-03                            | [uml-accounts](docs/diagrams/uml-accounts.md)           |
 | Serviço de Registros    | `apps/records`       | REQ-12, REQ-13                                    | [uml-records](docs/diagrams/uml-records.md)             |
 | API Gateway             | `apps/api-gateway`   | REQ-04                                            | [uml-api-gateway](docs/diagrams/uml-api-gateway.md)     |
 | Serviço de Créditos     | `apps/credits`       | REQ-05, REQ-06, REQ-07                            | [uml-credits](docs/diagrams/uml-credits.md)             |
@@ -68,9 +68,21 @@ O consumo fica em `apps/notifications`. Créditos (confirmação de compra), Con
 git clone -b dev --single-branch https://github.com/gbrcarvalho/MATA-62-TRABALHO-III-VERIDIT-GRUPO-10-.git
 cd MATA-62-TRABALHO-III-VERIDIT-GRUPO-10-
 pnpm install
-node ./scripts/create-env.cjs
-pnpm dev
+pnpm --filter capture exec playwright install chromium
+pnpm start:test
 ```
+
+### Modo de teste (`pnpm start:test`)
+
+Para testar os requisitos com e-mail, captura real e fila em disco, rode `pnpm start:test`, O comando:
+
+- sobe o MailDev (SMTP `127.0.0.1:1025`, interface em `http://127.0.0.1:1080`);
+- usa a Captura com Playwright (`CAPTURE_ENGINE=playwright`); somente na primeira vez, instale o navegador com `pnpm --filter capture exec playwright install chromium`;
+- usa `QUEUE_PROVIDER=filesystem`, com o spool em `.local-test/queue`;
+- sobe o simulador de pagamento em `http://localhost:3010` (`PAYMENT_SIMULATOR_PORT`). No modo de teste, o web usa essa porta em `NEXT_PUBLIC_API_URL`, então o simulador encaminha as requisições HTTP e os upgrades WebSocket (`/captures/:id/stream`) ao gateway (`3009`). A página de confirmação de compras fica em `http://localhost:3010/simulador`;
+- guarda capturas e registros em `.local-test/`, separados do desenvolvimento, e apaga essa pasta a cada início, para começar do seed.
+
+A configuração vem de `.env.global.test` (raiz) e `apps/<app>/.env.local.test`, criados pelo `node ./scripts/create-env.cjs` a partir dos modelos `.example`. Nesses arquivos, `NODE_ENV=test` é definido pelo `.env.global.test`, e os scripts `start:test` não o colocam no comando. A exceção é o web: como o Next controla `NODE_ENV`, o `start:test` dele define `VERIDIT_ENV=test`, que faz o `next.config.ts` carregar `.env.global.test`.
 
 Acesse **http://localhost:3000** no navegador e entre com as credenciais a seguir:
 
@@ -79,21 +91,9 @@ Acesse **http://localhost:3000** no navegador e entre com as credenciais a segui
 
 Você também pode criar sua própria conta, mas lembre-se de que ela será perdida ao reiniciar a aplicação.
 
-O Serviço de Captura (porta `3005`, `CAPTURE_SERVICE_PORT`) exige `INTEGRITY_SIGNING_SECRET` com pelo menos 32 caracteres no `.env` da raiz para selar os artefatos com um segredo próprio; em desenvolvimento, sem essa variável, um segredo de teste é usado com aviso. Veja [`apps/capture/README.md`](apps/capture/README.md) para variáveis, motor Playwright e estados da captura.
-
-### Modo de teste (`pnpm start:test`)
-
-Para testar os requisitos com e-mail, captura real e fila em disco, rode `pnpm start:test` no lugar de `pnpm dev` (os dois usam as mesmas portas, então não rode ao mesmo tempo). O comando:
-
-- sobe o MailDev (SMTP `127.0.0.1:1025`, interface em `http://127.0.0.1:1080`);
-- usa a Captura com Playwright (`CAPTURE_ENGINE=playwright`); na primeira vez, instale o navegador com `pnpm --filter capture exec playwright install chromium`;
-- usa `QUEUE_PROVIDER=filesystem`, com o spool em `.local-test/queue`;
-- sobe o simulador de pagamento em `http://localhost:3010` (`PAYMENT_SIMULATOR_PORT`). No modo de teste, o web usa essa porta em `NEXT_PUBLIC_API_URL`, então o simulador encaminha as requisições HTTP e os upgrades WebSocket (`/captures/:id/stream`) ao gateway (`3009`). A página de confirmação de compras fica em `http://localhost:3010/simulador`;
-- guarda capturas e registros em `.local-test/`, separados do desenvolvimento, e apaga essa pasta a cada início, para começar do seed.
-
-A configuração vem de `.env.global.test` (raiz) e `apps/<app>/.env.local.test`, criados pelo `node ./scripts/create-env.cjs` a partir dos modelos `.example`. Nesses arquivos, `NODE_ENV=test` é definido pelo `.env.global.test`, e os scripts `start:test` não o colocam no comando. A exceção é o web: como o Next controla `NODE_ENV`, o `start:test` dele define `VERIDIT_ENV=test`, que faz o `next.config.ts` carregar `.env.global.test`.
-
 ---
+
+O Serviço de Captura (porta `3005`, `CAPTURE_SERVICE_PORT`) exige `INTEGRITY_SIGNING_SECRET` com pelo menos 32 caracteres no `.env` da raiz para selar os artefatos com um segredo próprio; em desenvolvimento, sem essa variável, um segredo de teste é usado com aviso. Veja [`apps/capture/README.md`](apps/capture/README.md) para variáveis, motor Playwright e estados da captura.
 
 ## Implementação
 
@@ -125,7 +125,7 @@ As pendências que atravessam mais de um serviço (persistência, revogação de
 | Serviço de Notificações | Envio de e-mails de confirmação                                | `apps/notifications` (consumo e envio; producers de Créditos, Contas e Captura integrados)                                                                                       |
 | Serviço de Captura      | Captura de tela e gravação executadas no servidor              | `apps/capture` (sessão interativa via WebSocket, prints numerados, vídeo marcado, selagem, créditos e e-mail; proxy HTTP/WS no gateway e página `/records/[id]/gravacao` no web) |
 | Serviço de Créditos     | Compra, reserva e débito de créditos                           | `apps/credits` (implementado parcialmente; infraestrutura em memória)                                                                                                            |
-| API Gateway (UI)        | Ponto de entrada, validação de tokens e encerramento de sessão | `apps/api-gateway`                                                                                                                                                               |
+| API Gateway             | Ponto de entrada, validação de tokens e encerramento de sessão | `apps/api-gateway`                                                                                                                                                               |
 | Frontend                | Interface do cliente                                           | `apps/web`                                                                                                                                                                       |
 | Fila de E-mail          | Desacoplar o envio de e-mails                                  | Contrato, builders, publishers e DLQ em `packages/`; producers de Créditos/Contas e consumer em `apps/notifications`                                                             |
 
@@ -135,7 +135,8 @@ As pendências que atravessam mais de um serviço (persistência, revogação de
 
 ## Uso de ferramentas de IA
 
-Utilizamos ferramentas de IA como guia para a implementação do projeto de acordo com as decisões arquiteturais, fornecendo apoio na tomada de decisão em relação estrutura de diretórios, organização do repositório, stack de desenvolvimento e design de código. Alguns trechos de códigos foram gerados pela IA, principalmente os testes e diagramas(mermaid), revisados pela equipe.
+Nesta etapa usamos programação agentica com o OpenCode, usando majoritáriamente os modelos DeepSeek V4.1 Flash e Claude Haiku 5.5, dessa maneira
+aumentando drasticamente a produtividade e a escrita de código, visto que os requisitos entregues nessa etapa são mais complexos.
 
 ## Integrantes
 
