@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { Header } from '@/components/Header';
@@ -35,7 +35,8 @@ function onlyDigits(value: string, max: number) {
 }
 
 function CheckoutForm() {
-  const { user } = useAuth();
+  const { user, refreshBalance } = useAuth();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const packageId = searchParams.get('packageId') ?? '';
 
@@ -47,6 +48,7 @@ function CheckoutForm() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState('');
   const [purchase, setPurchase] = useState<CreatePurchaseResponse | null>(null);
+  const [purchaseStatus, setPurchaseStatus] = useState('PENDING');
   const [copied, setCopied] = useState(false);
 
   const [billingData, setBillingData] = useState<BillingData>(emptyBilling);
@@ -79,6 +81,31 @@ function CheckoutForm() {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (!purchase || purchaseStatus !== 'PENDING') return;
+
+    const interval = setInterval(async () => {
+      try {
+        const purchases = await creditsService.listPurchases();
+        const current = purchases.find((p) => p.id === purchase.id);
+        if (current) setPurchaseStatus(current.status);
+      } catch (err) {
+        console.warn('Não foi possível consultar o status da compra.', err);
+      }
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [purchase, purchaseStatus]);
+
+  useEffect(() => {
+    if (purchaseStatus !== 'PAID') return;
+
+    refreshBalance();
+    const timeout = setTimeout(() => router.push('/dashboard?payment=success'), 3000);
+
+    return () => clearTimeout(timeout);
+  }, [purchaseStatus, refreshBalance, router]);
+
   if (!user) return null;
 
   function updateBilling(field: keyof BillingData, value: string) {
@@ -95,6 +122,7 @@ function CheckoutForm() {
     try {
       const result = await creditsService.createPurchase(pkg.id, paymentMethod, billingData);
       setPurchase(result);
+      setPurchaseStatus(result.status);
     } catch (err) {
       console.error('Erro ao criar compra:', err);
       setError('Não foi possível iniciar o pagamento. Verifique os dados e tente novamente.');
@@ -170,6 +198,40 @@ function CheckoutForm() {
       return (
         <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-red-200 p-8 text-center text-red-700">
           <p className="text-lg">Pacote não encontrado. Escolha um pacote na página de compra.</p>
+        </div>
+      );
+    }
+
+    if (purchase && purchaseStatus === 'PAID') {
+      return (
+        <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-green-200 p-8 text-center">
+          <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6 text-3xl">
+            ✓
+          </div>
+          <h2 className="text-2xl font-bold text-slate-800 mb-2">Pagamento confirmado!</h2>
+          <p className="text-slate-600 mb-6">
+            {pkg.credits} créditos foram adicionados à sua conta.
+          </p>
+          <p className="text-sm text-slate-500 mb-6">Redirecionando para o dashboard...</p>
+          <Link
+            href="/dashboard?payment=success"
+            className="inline-block w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition-colors"
+          >
+            Ir agora
+          </Link>
+        </div>
+      );
+    }
+
+    if (purchase && (purchaseStatus === 'CANCELLED' || purchaseStatus === 'EXPIRED')) {
+      return (
+        <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-red-200 p-8 text-center text-red-700">
+          <p className="text-lg mb-6">
+            {purchaseStatus === 'EXPIRED' ? 'Esta cobrança expirou sem pagamento.' : 'Esta compra foi cancelada.'}
+          </p>
+          <Link href="/credits" className="text-blue-600 hover:underline text-sm font-medium">
+            Escolher outro pacote
+          </Link>
         </div>
       );
     }
