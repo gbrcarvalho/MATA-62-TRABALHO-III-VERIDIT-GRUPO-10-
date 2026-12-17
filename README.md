@@ -6,34 +6,34 @@ Por se tratar de uma equipe iniciante, cujos integrantes não dominavam toda a s
 
 ## Requisitos implementados
 
-| Requisito | Descrição                                    | Diagrama de fluxo                             | Diagrama de sequência                                 |
-| --------- | -------------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
-| REQ-01    | Cadastrar usuário                            | [fluxo-req-01](docs/diagrams/fluxo-req-01.md) | [sequencia-req-01](docs/diagrams/sequencia-req-01.md) |
-| REQ-02    | Recuperar senha (API no Contas; proxy no gateway) | [fluxo-req-02](docs/diagrams/fluxo-req-02.md) | [sequencia-req-02](docs/diagrams/sequencia-req-02.md) |
-| REQ-03    | Logar no sistema                             | [fluxo-req-03](docs/diagrams/fluxo-req-03.md) | [sequencia-req-03](docs/diagrams/sequencia-req-03.md) |
-| REQ-04    | Sair do sistema                              | [fluxo-req-04](docs/diagrams/fluxo-req-04.md) | [sequencia-req-04](docs/diagrams/sequencia-req-04.md) |
-| REQ-05    | Comprar créditos                             | [fluxo-req-05](docs/diagrams/fluxo-req-05.md) | [sequencia-req-05](docs/diagrams/sequencia-req-05.md) |
-| REQ-06    | Pagar créditos (Mercado Pago ou Pix)         | [fluxo-req-06](docs/diagrams/fluxo-req-06.md) | [sequencia-req-06](docs/diagrams/sequencia-req-06.md) |
-| REQ-07    | Confirmar pagamento por e-mail               | [fluxo-req-07](docs/diagrams/fluxo-req-07.md) | [sequencia-req-07](docs/diagrams/sequencia-req-07.md) |
-| REQ-08    | Iniciar registro                             | [fluxo-req-08](docs/diagrams/fluxo-req-08.md) | [sequencia-req-08](docs/diagrams/sequencia-req-08.md) |
-| REQ-09    | Concluir gravação                            | [fluxo-req-09](docs/diagrams/fluxo-req-09.md) | [sequencia-req-09](docs/diagrams/sequencia-req-09.md) |
-| REQ-10    | Confirmar gravação por e-mail                | [fluxo-req-10](docs/diagrams/fluxo-req-10.md) | [sequencia-req-10](docs/diagrams/sequencia-req-10.md) |
-| REQ-11a   | Concluir captura de tela                     | [fluxo-req-11a](docs/diagrams/fluxo-req-11a.md) | [sequencia-req-11a](docs/diagrams/sequencia-req-11a.md) |
-| REQ-11b   | Confirmar captura de tela por e-mail         | [fluxo-req-11b](docs/diagrams/fluxo-req-11b.md) | [sequencia-req-11b](docs/diagrams/sequencia-req-11b.md) |
-| REQ-12    | Listar registros realizados                  | [fluxo-req-12](docs/diagrams/fluxo-req-12.md) | [sequencia-req-12](docs/diagrams/sequencia-req-12.md) |
-| REQ-13    | Visualizar detalhes dos registros realizados | [fluxo-req-13](docs/diagrams/fluxo-req-13.md) | [sequencia-req-13](docs/diagrams/sequencia-req-13.md) |
+| Requisito | Descrição                                         | Diagrama de fluxo                               | Diagrama de sequência                                   |
+| --------- | ------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------- |
+| REQ-01    | Cadastrar usuário                                 | [fluxo-req-01](docs/diagrams/fluxo-req-01.md)   | [sequencia-req-01](docs/diagrams/sequencia-req-01.md)   |
+| REQ-02    | Recuperar senha (API no Contas; proxy no gateway) | [fluxo-req-02](docs/diagrams/fluxo-req-02.md)   | [sequencia-req-02](docs/diagrams/sequencia-req-02.md)   |
+| REQ-03    | Logar no sistema                                  | [fluxo-req-03](docs/diagrams/fluxo-req-03.md)   | [sequencia-req-03](docs/diagrams/sequencia-req-03.md)   |
+| REQ-04    | Sair do sistema                                   | [fluxo-req-04](docs/diagrams/fluxo-req-04.md)   | [sequencia-req-04](docs/diagrams/sequencia-req-04.md)   |
+| REQ-05    | Comprar créditos                                  | [fluxo-req-05](docs/diagrams/fluxo-req-05.md)   | [sequencia-req-05](docs/diagrams/sequencia-req-05.md)   |
+| REQ-06    | Pagar créditos (Mercado Pago ou Pix)              | [fluxo-req-06](docs/diagrams/fluxo-req-06.md)   | [sequencia-req-06](docs/diagrams/sequencia-req-06.md)   |
+| REQ-07    | Confirmar pagamento por e-mail                    | [fluxo-req-07](docs/diagrams/fluxo-req-07.md)   | [sequencia-req-07](docs/diagrams/sequencia-req-07.md)   |
+| REQ-08    | Iniciar registro                                  | [fluxo-req-08](docs/diagrams/fluxo-req-08.md)   | [sequencia-req-08](docs/diagrams/sequencia-req-08.md)   |
+| REQ-09    | Concluir gravação                                 | [fluxo-req-09](docs/diagrams/fluxo-req-09.md)   | [sequencia-req-09](docs/diagrams/sequencia-req-09.md)   |
+| REQ-10    | Confirmar gravação por e-mail                     | [fluxo-req-10](docs/diagrams/fluxo-req-10.md)   | [sequencia-req-10](docs/diagrams/sequencia-req-10.md)   |
+| REQ-11a   | Concluir captura de tela                          | [fluxo-req-11a](docs/diagrams/fluxo-req-11a.md) | [sequencia-req-11a](docs/diagrams/sequencia-req-11a.md) |
+| REQ-11b   | Confirmar captura de tela por e-mail              | [fluxo-req-11b](docs/diagrams/fluxo-req-11b.md) | [sequencia-req-11b](docs/diagrams/sequencia-req-11b.md) |
+| REQ-12    | Listar registros realizados                       | [fluxo-req-12](docs/diagrams/fluxo-req-12.md)   | [sequencia-req-12](docs/diagrams/sequencia-req-12.md)   |
+| REQ-13    | Visualizar detalhes dos registros realizados      | [fluxo-req-13](docs/diagrams/fluxo-req-13.md)   | [sequencia-req-13](docs/diagrams/sequencia-req-13.md)   |
 
 ## Arquitetura
 
 Seguimos o estilo arquitetural (Service-Based Architecture) definida pelo [grupo 1](https://github.com/LucasC-Soares/Veridit/tree/main).
 
-| Serviço                 | Pasta                | Requisitos atendidos                     | Diagrama UML                                            |
-| ----------------------- | -------------------- | ---------------------------------------- | ------------------------------------------------------- |
-| Serviço de Contas       | `apps/accounts`      | REQ-01, REQ-02 (API), REQ-03             | [uml-accounts](docs/diagrams/uml-accounts.md)           |
-| Serviço de Registros    | `apps/records`       | REQ-12, REQ-13                           | [uml-records](docs/diagrams/uml-records.md)             |
-| API Gateway             | `apps/api-gateway`   | REQ-04                                   | [uml-api-gateway](docs/diagrams/uml-api-gateway.md)                                                        |
-| Serviço de Créditos     | `apps/credits`       | REQ-05, REQ-06, REQ-07                   | [uml-credits](docs/diagrams/uml-credits.md)             |
-| Serviço de Captura      | `apps/capture`       | REQ-08, REQ-09, REQ-10, REQ-11a, REQ-11b | [uml-capture](docs/diagrams/uml-capture.md)             |
+| Serviço                 | Pasta                | Requisitos atendidos                              | Diagrama UML                                            |
+| ----------------------- | -------------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| Serviço de Contas       | `apps/accounts`      | REQ-01, REQ-02 (API), REQ-03                      | [uml-accounts](docs/diagrams/uml-accounts.md)           |
+| Serviço de Registros    | `apps/records`       | REQ-12, REQ-13                                    | [uml-records](docs/diagrams/uml-records.md)             |
+| API Gateway             | `apps/api-gateway`   | REQ-04                                            | [uml-api-gateway](docs/diagrams/uml-api-gateway.md)     |
+| Serviço de Créditos     | `apps/credits`       | REQ-05, REQ-06, REQ-07                            | [uml-credits](docs/diagrams/uml-credits.md)             |
+| Serviço de Captura      | `apps/capture`       | REQ-08, REQ-09, REQ-10, REQ-11a, REQ-11b          | [uml-capture](docs/diagrams/uml-capture.md)             |
 | Serviço de Notificações | `apps/notifications` | Suporte a REQ-02, REQ-07, REQ-10 e REQ-11b (fila) | [uml-notifications](docs/diagrams/uml-notifications.md) |
 
 ### Integridade (ADR-0009)
@@ -88,6 +88,7 @@ Para testar os requisitos com e-mail, captura real e fila em disco, rode `pnpm s
 - sobe o MailDev (SMTP `127.0.0.1:1025`, interface em `http://127.0.0.1:1080`);
 - usa a Captura com Playwright (`CAPTURE_ENGINE=playwright`); na primeira vez, instale o navegador com `pnpm --filter capture exec playwright install chromium`;
 - usa `QUEUE_PROVIDER=filesystem`, com o spool em `.local-test/queue`;
+- sobe o simulador de pagamento em `http://localhost:3010` (`PAYMENT_SIMULATOR_PORT`). No modo de teste, o web usa essa porta em `NEXT_PUBLIC_API_URL`, então o simulador encaminha as requisições HTTP e os upgrades WebSocket (`/captures/:id/stream`) ao gateway (`3009`). A página de confirmação de compras fica em `http://localhost:3010/simulador`;
 - guarda capturas e registros em `.local-test/`, separados do desenvolvimento, e apaga essa pasta a cada início, para começar do seed.
 
 A configuração vem de `.env.global.test` (raiz) e `apps/<app>/.env.local.test`, criados pelo `node ./scripts/create-env.cjs` a partir dos modelos `.example`. Nesses arquivos, `NODE_ENV=test` é definido pelo `.env.global.test`, e os scripts `start:test` não o colocam no comando. A exceção é o web: como o Next controla `NODE_ENV`, o `start:test` dele define `VERIDIT_ENV=test`, que faz o `next.config.ts` carregar `.env.global.test`.
@@ -117,16 +118,16 @@ As pendências que atravessam mais de um serviço (persistência, revogação de
 
 ## Componentes candidatos e implementação
 
-| Componente              | Responsabilidade                                               | Implementação nesta entrega                                                                                          |
-| ----------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Serviço de Contas       | Cadastro, autenticação e recuperação de senha                  | `apps/accounts`                                                                                                      |
-| Serviço de Registros    | Consulta dos registros realizados pelo usuário                 | `apps/records`                                                                                                       |
-| Serviço de Notificações | Envio de e-mails de confirmação                                | `apps/notifications` (consumo e envio; producers de Créditos, Contas e Captura integrados)                           |
+| Componente              | Responsabilidade                                               | Implementação nesta entrega                                                                                                                                                      |
+| ----------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Serviço de Contas       | Cadastro, autenticação e recuperação de senha                  | `apps/accounts`                                                                                                                                                                  |
+| Serviço de Registros    | Consulta dos registros realizados pelo usuário                 | `apps/records`                                                                                                                                                                   |
+| Serviço de Notificações | Envio de e-mails de confirmação                                | `apps/notifications` (consumo e envio; producers de Créditos, Contas e Captura integrados)                                                                                       |
 | Serviço de Captura      | Captura de tela e gravação executadas no servidor              | `apps/capture` (sessão interativa via WebSocket, prints numerados, vídeo marcado, selagem, créditos e e-mail; proxy HTTP/WS no gateway e página `/records/[id]/gravacao` no web) |
-| Serviço de Créditos     | Compra, reserva e débito de créditos                           | `apps/credits` (implementado parcialmente; infraestrutura em memória)                                                |
-| API Gateway (UI)        | Ponto de entrada, validação de tokens e encerramento de sessão | `apps/api-gateway`                                                                                                   |
-| Frontend                | Interface do cliente                                           | `apps/web`                                                                                                           |
-| Fila de E-mail          | Desacoplar o envio de e-mails                                  | Contrato, builders, publishers e DLQ em `packages/`; producers de Créditos/Contas e consumer em `apps/notifications` |
+| Serviço de Créditos     | Compra, reserva e débito de créditos                           | `apps/credits` (implementado parcialmente; infraestrutura em memória)                                                                                                            |
+| API Gateway (UI)        | Ponto de entrada, validação de tokens e encerramento de sessão | `apps/api-gateway`                                                                                                                                                               |
+| Frontend                | Interface do cliente                                           | `apps/web`                                                                                                                                                                       |
+| Fila de E-mail          | Desacoplar o envio de e-mails                                  | Contrato, builders, publishers e DLQ em `packages/`; producers de Créditos/Contas e consumer em `apps/notifications`                                                             |
 
 **Tecnologias:** Node.js LTS 26, TypeScript, NestJS, Next.js (React)
 

@@ -24,11 +24,11 @@ Este documento reúne as pendências que atravessam mais de um serviço. As pend
 
 ### 3. Rate limiting
 
-**Situação atual:** não há limite em login, cadastro, recuperação de senha, compra de créditos, início de captura nem webhook.
+**Situação atual:** o gateway aplica `express-rate-limit` por IP, em memória: 10 requisições por minuto em login, cadastro e recuperação de senha, e 300 por minuto no restante. Não há limite por usuário nem no próprio serviço, e o webhook de pagamento, o início de captura e a compra de créditos só têm o limite geral.
 
-**Impacto:** força bruta em login, abuso de cadastro e de recuperação de senha, e criação de reservas e sessões de captura em excesso.
+**Impacto:** o limite é por instância e se perde no restart. Atrás de proxy reverso, sem `trust proxy`, todos os clientes contam como um IP. Força bruta por conta (com IPs distintos) e abuso de criação de reservas e sessões de captura continuam possíveis.
 
-**Próximo passo:** `@nestjs/throttler` ou limite no reverse proxy, com regras por IP e por e-mail/usuário. Começar pelo gateway, que é o ponto de entrada.
+**Próximo passo:** limite por usuário e por e-mail nas rotas de autenticação, limite específico para início de captura e compra de créditos, e contadores compartilhados entre instâncias (Redis ou equivalente). Detalhes em `apps/api-gateway/PENDING.md`.
 
 ### 4. Confiança nos headers de identidade
 
@@ -93,7 +93,6 @@ Até lá, a confirmação de pagamento em desenvolvimento usa o simulador `scrip
 ### 11. Documentação e contratos
 
 - Contrato OpenAPI (`@nestjs/swagger`) existe só no gateway (`/docs`, desligado com `NODE_ENV=production`). Os demais serviços ainda não têm contrato.
-- Os requisitos REQ-07 (confirmação de pagamento) e REQ-04 (logout) aparecem nos diagramas e nos READMEs, mas o status deles não está consolidado na tabela de requisitos do `AGENTS.md`.
 
 ### 12. Atualização de status da compra no checkout
 
