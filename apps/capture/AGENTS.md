@@ -37,7 +37,7 @@ Ports & Adapters:
 src/
 ├── domain/          # entidade Capture, enums, eventos, erros, capture-url e portas (ports/)
 ├── application/     # casos de uso (um service por caso de uso) e funções auxiliares
-├── infra/           # controllers, dtos, filters, config, engine, storage, gateways, records, repositories, files, queue, schedulers, ids
+├── infra/           # controllers, dtos, filters, config, engine, storage, gateways, records, repositories, files, queue, schedulers, stream, ids
 ├── app.module.ts
 ├── capture.module.ts
 └── main.ts

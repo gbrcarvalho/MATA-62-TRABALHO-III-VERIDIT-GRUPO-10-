@@ -58,7 +58,7 @@ Estes itens constavam no plano de implementação e já não são pendências:
 
 ### 6. Rate limiting e abuso de criação
 
-**Situação atual:** não há limite de requisições em `POST /captures`. Cada chamada tenta reservar crédito e abrir uma sessão do motor.
+**Situação atual:** o gateway aplica apenas o limite geral por IP (300 requisições por minuto, em memória); não há limite específico para `POST /captures`, nem para a abertura de sessões WebSocket. Cada chamada tenta reservar crédito e a sessão abre um navegador no motor.
 
 **Impacto:** um cliente pode gerar reservas e sessões em excesso, mesmo sem saldo suficiente para concluir.
 
