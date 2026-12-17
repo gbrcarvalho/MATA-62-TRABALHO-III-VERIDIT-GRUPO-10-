@@ -1,6 +1,6 @@
 # Pendências — Veridit (raiz)
 
-Atualizado em 16/12/2026.
+Atualizado em 17/12/2026.
 
 Este documento reúne as pendências que atravessam mais de um serviço. As pendências específicas de cada app estão no `PENDING.md` do próprio serviço (ver índice no fim). Quando um item aqui e um item de serviço tratarem do mesmo assunto, o serviço é a fonte de detalhe.
 
@@ -62,10 +62,10 @@ Até lá, a confirmação de pagamento em desenvolvimento usa o simulador `scrip
 
 - O web aceita `items` ou `_items` e mapeia `recordId` para `id` em `apps/web/src/services/records.ts`. Os demais campos (`startedAt`, `status` numérico) ainda precisam ser conferidos com a tela.
 - `AccountResponseDto` expõe `createAt` (typo) por compatibilidade com o frontend. A correção depende de atualizar o web junto.
-- A captura não tem página própria no web. A página de registros inicia a captura de tela (`POST /captures` com `url`, `title` e `type: SCREENSHOT`), acompanha o status até `COMPLETED` ou `INTERRUPTED` (limite de 60 consultas de 2 s) e chama `complete`. Mensagens de erro são específicas para `400`, `401`, `422` e `502`.
+- A captura agora é uma sessão interativa: a página de registros cria o registro (`POST /captures` só reserva o crédito) e leva para `/records/[id]/gravacao`, que conecta ao WebSocket `/captures/:id/stream`, mostra o navegador remoto, envia mouse/teclado/rolagem e controla gravação, prints, conclusão e cancelamento. A página `/records` recarrega o estado ao voltar do fluxo; ao concluir/cancelar o saldo é atualizado via `/credits/balance`.
 - Registros: a listagem carrega até 1000 registros do usuário e faz busca por título, filtro de status e paginação no front. Pendente: busca, status e paginação no backend (`apps/records/PENDING.md`, seção 10).
-- Imagem do registro: `GET /captures/:id/artifact` (Captura, via gateway), usado pelo modal de detalhes. Pendente: o Registros deve servir a imagem, e não o Captura (`apps/records/PENDING.md`, seção 9; `apps/capture/PENDING.md`, item 13).
-- Pendente no web: captura de vídeo (`type: VIDEO`), tela de acompanhamento e exibição do `creditState` (ex.: `COMMIT_PENDING`, `UNSETTLED`).
+- Artefatos do registro: o detalhe busca `GET /captures/:id` e cada binário em `GET /captures/:id/artifacts/:name` (Captura, via gateway). Pendente: o Registros deve servir os artefatos, e não o Captura (`apps/records/PENDING.md`, seção 9; `apps/capture/PENDING.md`, item 13).
+- Pendente no web: exibição do `creditState` (ex.: `COMMIT_PENDING`, `UNSETTLED`), streaming de vídeo com `Range` (hoje o arquivo inteiro é carregado por blob) e corte real do vídeo no trecho marcado (depende de ffmpeg).
 - Não há testes de contrato compartilhados entre gateway, web e serviços.
 
 ### 8. Integridade e evidência
@@ -74,6 +74,7 @@ Até lá, a confirmação de pagamento em desenvolvimento usa o simulador `scrip
 - Armazenamento write-once local, não WORM real (S3 com Object Lock). No Windows o `chmod` não tem efeito.
 - O registro compartilhado não tem campos de integridade, e o detalhe (REQ-13) não os expõe.
 - Rotação do `INTEGRITY_SIGNING_SECRET` não definida.
+- Sessão interativa: navegações/redirecionamentos/popups são validados e bloqueados, mas sub-recursos (XHR, imagens, WebSockets) de uma página pública ainda podem alcançar rede interna; o upgrade do WebSocket não passa pelo rate limit HTTP. Registrado em `apps/capture/PENDING.md`.
 
 ### 9. Resiliência e fila
 

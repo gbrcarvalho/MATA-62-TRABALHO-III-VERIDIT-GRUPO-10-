@@ -1,6 +1,6 @@
 # Pendências — Serviço de Captura
 
-Atualizado em 14/12/2026.
+Atualizado em 17/12/2026.
 
 Este documento lista o que ainda falta no `apps/capture`, separando pendências abertas, desvios das ADRs, itens fora do escopo desta entrega e os itens do plano original que já foram resolvidos. A entrega cobre REQ-08, REQ-09, REQ-10, REQ-11a e REQ-11b, somente no backend.
 
@@ -9,8 +9,10 @@ Este documento lista o que ainda falta no `apps/capture`, separando pendências 
 Estes itens constavam no plano de implementação e já não são pendências:
 
 - **Scripts de start**: todos carregam `--env-file=../../.env.global.dev --env-file=.env.local.dev`, com `start:prod` no formato `node --env-file=... dist/main`.
-- **Proxy no API Gateway**: as rotas `POST /captures`, `GET /captures/:id`, `POST /captures/:id/complete` e `POST /captures/:id/interrupt` passam pelo gateway com `AuthGuard`, que injeta `X-User-Id`, `X-User-Email` e `X-User-Name`.
+- **Proxy no API Gateway**: as rotas HTTP `/captures` (criação, estado, prints, gravação, conclusão, interrupção e artefatos) e o WebSocket `/captures/:id/stream` passam pelo gateway. O `AuthGuard`/proxy WS injeta `X-User-Id`, `X-User-Email` e `X-User-Name` a partir do token; a primeira mensagem do WebSocket leva `{ token }`.
 - **Nome no token**: o JWT emitido pelo login passa a incluir `name`, então a captura recebe `X-User-Name` preenchido (tokens antigos continuam sem o claim até o próximo login).
+- **Sessão interativa**: o motor mantém uma sessão Chromium por registro, com screencast JPEG por WebSocket, entrada de mouse/teclado/rolagem, prints numerados, marcadores de vídeo e conclusão automática por tempo.
+- **Frontend**: a página `/records/[id]/gravacao` exibe o navegador remoto, envia entradas, controla gravação/print/conclusão/cancelamento e o detalhe do registro mostra todos os artefatos e abre o vídeo no início marcado.
 
 ## Prioridade alta
 
@@ -50,9 +52,9 @@ Estes itens constavam no plano de implementação e já não são pendências:
 
 **Situação atual:** a URL é validada (`http`/`https`, host válido) e IP privado ou local é bloqueado por padrão (`CAPTURE_ALLOW_PRIVATE_URLS=false`). Não há allowlist.
 
-**Impacto:** a validação cobre a URL informada. Não há evidência nos testes de que redirecionamentos e a resolução DNS sejam revalidados a cada salto.
+**Impacto:** a validação cobre a URL informada e as navegações/redirecionamentos observados pelo contexto do Playwright (`context.route` bloqueia navegações para URL não permitida; popups são fechados; downloads bloqueados com `acceptDownloads: false`). Sub-recursos carregados por uma página pública (XHR/fetch, imagens, fontes, WebSockets) **não** são filtrados nesta versão e ainda podem alcançar rede interna. O upgrade do WebSocket de transmissão não passa pelo rate limit HTTP do gateway.
 
-**Próximo passo:** avaliar revalidação após redirecionamentos e resolução DNS, e uma allowlist de domínios se o produto permitir.
+**Próximo passo:** estender o guard de navegação para sub-recursos (ou isolar a rede do navegador), registrar a pendência nos documentos de segurança e avaliar revalidação DNS/allowlist.
 
 ### 6. Rate limiting e abuso de criação
 
@@ -73,9 +75,10 @@ Estes itens constavam no plano de implementação e já não são pendências:
 
 ### 8. Motor de captura
 
-- **Formato de vídeo:** o Playwright gera WebM (`video/webm`); MP4 exige ffmpeg, que não está no projeto.
-- **Chromium:** o motor real exige `pnpm --filter capture exec playwright install chromium`. O fake é o padrão e é o único usado nos testes sem navegador.
-- **Timeouts:** `PLAYWRIGHT_TIMEOUT_MS` cobre a navegação. A navegação usa `waitUntil: 'load'` (não `networkidle`), para não esperar o timeout em páginas com requisições contínuas. Conteúdo carregado depois do `load` pode ficar de fora da captura. A captura continua síncrona no `POST /captures`, então o gateway (`HTTP_TIMEOUT_MS`) pode responder `504` enquanto a captura segue no servidor (ver captura assíncrona em aberto).
+- **Formato/corte de vídeo:** o Playwright gera WebM (`video/webm`); MP4 exige ffmpeg, que não está no projeto. O `recordVideo` grava a sessão inteira e o trecho marcado (`videoMarkers.startMs`/`endMs`) fica apenas no manifesto assinado; cortar o arquivo para o trecho marcado exige ffmpeg e fica como pendência.
+- **Chromium:** o motor real exige `pnpm --filter capture exec playwright install chromium`. O fake é o padrão e é o único usado nos testes sem navegador. Cada sessão ativa mantém um Chromium aberto; CPU e banda crescem com `CAPTURE_STREAM_FPS` (padrão 10; alvo de 15 fps após medição).
+- **Timeouts:** `PLAYWRIGHT_TIMEOUT_MS` cobre a navegação. A navegação usa `waitUntil: 'load'` (não `networkidle`), para não esperar o timeout em páginas com requisições contínuas. O `POST /captures` não navega nem captura mais: a navegação acontece na abertura da sessão WebSocket. Falha ao abrir a sessão fecha o WebSocket com `4409`.
+- **Entrada:** teclado sem suporte a IME e área de transferência nesta versão.
 
 ### 9. E-mail de conclusão
 
@@ -90,18 +93,18 @@ Estes itens constavam no plano de implementação e já não são pendências:
 
 ### 11. Verificação das entregas
 
-- Os critérios de aceite da seção 13 do plano original não foram marcados como verificados nesta atualização. Rode os comandos de aceite (`pnpm --filter capture test`, `test:e2e`, `build`, além de `pnpm lint` na raiz) e atualize o status.
+- Os testes automatizados (`pnpm --filter capture test`, `test:e2e`, `build`) e o lint foram executados com o motor fake, incluindo o WebSocket. A verificação manual com Chromium real (sessão, entradas, vídeo marcado, print, conclusão, expiração e saldo) segue pendente de ambiente com navegador instalado.
 - O teste com Chromium real só roda com `PLAYWRIGHT_E2E=1` e o navegador instalado.
 
 ### 12. Frontend
 
-- O web não tem página própria de captura. A página de registros (`apps/web/src/app/records/page.tsx`) tem um botão de simulação que chama `POST /captures` e `POST /captures/:id/complete` pelo gateway.
-- Não há tela para acompanhar `CAPTURING`, `INTERRUPTED` nem `creditState` pendente (`COMMIT_PENDING`, `RELEASE_PENDING`, `UNSETTLED`). O botão mostra só o resultado final.
-- Não há fluxo de interrupção no web.
+- A página `/records/[id]/gravacao` (`apps/web/src/app/records/[id]/gravacao/page.tsx`) conecta ao WebSocket, exibe quadros em `<img>`, envia mouse/teclado/rolagem convertidos para a viewport e oferece iniciar/parar gravação, captura de tela, concluir e cancelar (com confirmação) e aviso de 1 minuto. Reconecta à mesma sessão em caso de queda.
+- O detalhe do registro carrega `GET /captures/:id` e mostra todos os prints e o vídeo (que busca o início marcado em `videoMarkers.startMs`). O vídeo carrega o arquivo inteiro em memória via blob (streaming com `Range` fica para depois); WebM toca em Chrome/Edge, Safari pode não tocar.
+- Não há tela para `creditState` pendente (`COMMIT_PENDING`, `RELEASE_PENDING`, `UNSETTLED`).
 
 ### 13. Leitura do artefato para visualização
 
-**Situação atual:** `GET /captures/:id/artifact` lê a imagem do próprio storage e a devolve ao dono da captura (via gateway). O web usa essa rota no modal de detalhes do registro.
+**Situação atual:** `GET /captures/:id/artifacts/:name` serve cada artefato (imagem ou vídeo) do próprio storage ao dono da captura (via gateway). O web usa essa rota no modal de detalhes. A rota antiga `GET /captures/:id/artifact` continua como compatibilidade para o primeiro artefato de imagem.
 
 **Problema:** a leitura da imagem para consulta é responsabilidade do Serviço de Registros, não da Captura. A Captura deveria só escrever. Esta rota é provisória.
 
@@ -115,7 +118,8 @@ Estes itens constavam no plano de implementação e já não são pendências:
 - Cobrança automática de pendências `UNSETTLED`.
 - Storage WORM real (S3 com Object Lock) e RFC 3161.
 - DLQ, retry com backoff e idempotência da fila, que pertencem ao Serviço de Notificações.
-- Allowlist de URLs e proteção SSRF mais elaborada.
+- Allowlist de URLs e proteção SSRF mais elaborada; filtragem de sub-recursos (XHR/imagens/WebSockets) para rede interna.
+- Corte real do vídeo no trecho marcado (depende de ffmpeg).
 - Banco PostgreSQL e migrations.
 
 ## Desvios das ADRs

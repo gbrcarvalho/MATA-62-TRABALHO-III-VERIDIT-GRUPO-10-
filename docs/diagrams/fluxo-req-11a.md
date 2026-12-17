@@ -2,26 +2,22 @@
 
 ```mermaid
 flowchart TD
-    A([Início]) --> B["Captura SCREENSHOT iniciada (REQ 08)"]
-    B --> C["Motor captura a página inteira em PNG"]
-    C --> D{"Captura obtida?"}
-    D -- "Não" --> E["INTERRUPTED e libera a reserva; resposta 201 com status INTERRUPTED"]
-    E --> Z([Fim])
-    D -- "Sim" --> F["Transição para SEALING"]
-    F --> G["Calcula SHA-256, carimbo e HMAC do manifesto"]
-    G --> H["Grava o PNG em armazenamento write-once"]
-    H --> I["Grava o registro como COMPLETED (status 1)"]
-    I --> J{"Registro gravado?"}
-    J -- "Não" --> K[/"502; captura em SEALING, repetível por POST /complete"/]
+    A([Início]) --> B["Sessão interativa aberta (REQ 08)"]
+    B --> C["Usuário clica em Captura de tela na página /records/[id]/gravacao"]
+    C --> D["Cliente envia POST /captures/:id/screenshots"]
+    D --> E{"X-User-Id presente e dono da captura?"}
+    E -- "Não" --> F[/"401/404"/]
+    F --> Z([Fim])
+    E -- "Sim" --> G{"Sessão ativa e em estado não terminal?"}
+    G -- "Não" --> H[/"409"/]
+    H --> Z
+    G -- "Sim" --> I["Motor tira print PNG do estado atual da página"]
+    I --> J{"Print obtido?"}
+    J -- "Não" --> K[/"502 falha do motor"/]
     K --> Z
-    J -- "Sim" --> L["Tenta commit da reserva"]
-    L --> M{"Commit confirmado?"}
-    M -- "Sim" --> N["creditState COMMITTED"]
-    M -- "Não" --> O["creditState COMMIT_PENDING; reconciliação"]
-    N --> P["Transição para COMPLETED"]
-    O --> P
-    P --> Q[/"201 Created com status COMPLETED, manifesto e eventos"/]
-    Q --> Z
+    J -- "Sim" --> L["Grava o PNG write-once como screenshot-NNN.png e adiciona aos artefatos"]
+    L --> M[/"201 com o artefato; o registro recebe dataType IMAGE ao concluir"/]
+    M --> Z
 ```
 
-> Para captura de tela, a conclusão ocorre no mesmo `POST /captures` (sem `complete` separado). O manifesto assinado permite verificar que o PNG não foi alterado (ADR-009). O envio do e-mail de confirmação está descrito em [REQ 11b](fluxo-req-11b.md).
+> Os prints são acumulados na captura (`screenshot-001.png`, `screenshot-002.png`, …) e selados junto com o vídeo no `POST /captures/:id/complete`, onde o registro passa a `COMPLETED` com `nOfImages`/`nOfVideos` derivados dos artefatos. O envio do e-mail de confirmação está descrito em [REQ 11b](fluxo-req-11b.md).

@@ -64,8 +64,8 @@ Serviços e estado atual:
 | Contas                    | `apps/accounts`      | Implementado (REQ-01, 03); REQ-02 com proxy no gateway e páginas no web; bcrypt, política de senha, emite JWT com `name` e não valida token nem faz logout              |
 | Registros e Relatórios    | `apps/records`       | Implementado parcialmente (REQ-12, 13); lê o JSON compartilhado com a Captura (desvio da ADR-006)                                                                                                                                 |
 | API Gateway               | `apps/api-gateway`   | Implementado (login, cadastro, logout, verificação local de JWT, proxy de records e health)                                                                            |
-| Frontend                  | `apps/web`           | Implementado para os requisitos atuais; compra de créditos integrada ao gateway; captura disparada pela página de registros, sem tela própria                                                                                              |
-| Captura                   | `apps/capture`       | Implementado (REQ-08, 09, 10, 11a, 11b) no backend, com proxy no gateway; sem páginas no web; motor fake ou Playwright; créditos e registros com desvios documentados |
+| Frontend                  | `apps/web`           | Implementado para os requisitos atuais; compra de créditos integrada ao gateway; sessão de gravação interativa em `/records/[id]/gravacao` e detalhe com todos os artefatos                                                                     |
+| Captura                   | `apps/capture`       | Implementado (REQ-08, 09, 10, 11a, 11b) com sessão interativa de navegador remoto via WebSocket, prints numerados, vídeo marcado e proxy autenticado no gateway; motor fake ou Playwright; créditos e registros com desvios documentados |
 | Créditos e Pagamentos     | `apps/credits`       | Implementado parcialmente (REQ-05, 06); repositórios e pagamento em memória; publisher compartilhado por `QUEUE_PROVIDER`; com proxy no gateway e páginas de compra no web          |
 | Notificações              | `apps/notifications` | Implementado (consumo e envio por SMTP); consumers RabbitMQ/filesystem/memory; producers de Créditos/Contas integrados; broker real e retry pendentes                  |
 | Biblioteca de Integridade | `packages/integrity` | Implementado — SHA-256, carimbo de tempo (`TimestampProvider`) e HMAC-SHA256 do manifesto, com portas e adaptadores                                                    |
@@ -95,8 +95,14 @@ Serviços e estado atual:
 | `POST /credits/webhooks/payment`         | Público (webhook do provedor)         | Serviço de Créditos (sem headers de identidade)         |
 | `POST /captures`                         | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
 | `GET /captures/:id`                      | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
+| `WS /captures/:id/stream`                | Token na 1ª mensagem `{ token }`      | Serviço de Captura WS (injeta `X-User-Id/Email/Name`)   |
+| `POST /captures/:id/screenshots`         | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
+| `POST /captures/:id/recording/start`     | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
+| `POST /captures/:id/recording/stop`      | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
 | `POST /captures/:id/complete`            | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
 | `POST /captures/:id/interrupt`           | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
+| `GET /captures/:id/artifacts/:name`      | Protegido por `AuthGuard`             | Serviço de Captura (injeta `X-User-Id/Email/Name`)      |
+| `GET /captures/:id/artifact`             | Protegido por `AuthGuard`             | Serviço de Captura (rota antiga; injeta `X-User-Id/Email/Name`) |
 
 O gateway não serve o frontend; o Next roda separadamente na porta 3000. Nas rotas protegidas, a identidade vem do token e qualquer `X-User-*` enviado pelo cliente é descartado. O webhook de pagamento é público e ainda não valida assinatura (dívida registrada).
 
@@ -140,12 +146,18 @@ O Serviço de Notificações não expõe rotas de envio: as mensagens chegam pel
 | Rota                           | Acesso                                                   | Resposta                                                                                                                                     |
 | ------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /health`                  | Público                                                  | `200` com `{ status: 'ok' }`                                                                                                                 |
-| `POST /captures`               | `X-User-Id`, `X-User-Email` e `X-User-Name` obrigatórios | `201` (`COMPLETED` para tela, `CAPTURING` para vídeo, `INTERRUPTED` em falha); `422` sem saldo; `502` se Créditos ou Registros indisponíveis |
-| `GET /captures/:id`            | `X-User-Id` obrigatório                                  | `200`; `404` para captura de outro usuário                                                                                                   |
-| `POST /captures/:id/complete`  | `X-User-Id` obrigatório                                  | `200` (idempotente); `409` se interrompida; `502` se o registro não for gravado (repetível)                                                  |
+| `POST /captures`               | `X-User-Id`, `X-User-Email` e `X-User-Name` obrigatórios | `201` com captura `RESERVED` e registro em andamento (só reserva; nada é capturado); `422` sem saldo; `502` se Créditos ou Registros indisponíveis |
+| `WS /captures/:id/stream`      | `X-User-Id`, `X-User-Email` e `X-User-Name` obrigatórios | Abre/anexa a sessão interativa; envia JSON `session` e quadros JPEG; recebe `mouse`/`key`/`text`; `401` no upgrade sem headers; fecha `4404`/`4409`/`1008` |
+| `GET /captures/:id`            | `X-User-Id` obrigatório                                  | `200` com estado, artefatos, manifesto e `videoMarkers`; `404` para captura de outro usuário                                                |
+| `POST /captures/:id/screenshots` | `X-User-Id` obrigatório                                | `201` com print PNG numerado (`screenshot-001.png`, …)                                                                                       |
+| `POST /captures/:id/recording/start` | `X-User-Id` obrigatório                            | `200` com `videoMarkers.startMs`; `409` se inválido                                                                                          |
+| `POST /captures/:id/recording/stop` | `X-User-Id` obrigatório                             | `200` com `videoMarkers.endMs`; `409` se não iniciada                                                                                        |
+| `POST /captures/:id/complete`  | `X-User-Id` obrigatório                                  | `200` (idempotente) selando prints+vídeo; `409` se interrompida ou sem artefatos (interrompe e libera); `502` se o registro não for gravado (repetível) |
 | `POST /captures/:id/interrupt` | `X-User-Id` obrigatório                                  | `200` (idempotente); `409` se concluída                                                                                                      |
+| `GET /captures/:id/artifacts/:name` | `X-User-Id` obrigatório                             | `200` com o binário (imagem ou vídeo); `404` se não for do usuário ou não existir                                                            |
+| `GET /captures/:id/artifact`   | `X-User-Id` obrigatório                                  | Rota antiga: devolve o primeiro artefato de imagem                                                                                           |
 
-O Serviço de Captura confia nos headers `X-User-*`, que o gateway injeta a partir do token nas rotas protegidas. Não deve ser exposto diretamente, fora do gateway.
+O Serviço de Captura confia nos headers `X-User-*`, que o gateway injeta a partir do token nas rotas HTTP e no WebSocket (após validar o token da primeira mensagem `{ token }`). Não deve ser exposto diretamente, fora do gateway. A sessão expira em `CAPTURE_MAX_DURATION_MINUTES` desde a primeira conexão WS e não se encerra por desconexão; ao expirar, conclui se houver artefatos ou interrompe/libera a reserva se não houver.
 
 ## 4. Estrutura do monorepo
 
@@ -235,7 +247,7 @@ Variáveis de ambiente (ver `.env.global.dev.example` e os `.env.local.dev.examp
 - `JWT_SECRET` (obrigatório no `.env` da raiz; o mesmo valor deve ser usado pelo Serviço de Contas e pelo gateway)
 - `JWT_EXPIRATION` (segundos; lida pelo Serviço de Contas; inteiro positivo, padrão 1200)
 - `HTTP_TIMEOUT_MS` (timeout das chamadas do gateway aos serviços internos; padrão 5000 ms)
-- `CAPTURE_SERVICE_PORT` (porta do Serviço de Captura; padrão 3005), `CAPTURE_ENGINE` (`fake` ou `playwright`), `CAPTURE_STORAGE_DIR`, `CAPTURE_DB_PATH`, `CAPTURE_MAX_DURATION_MINUTES` (padrão 10, menor que `RESERVATION_TTL_MINUTES`), `CAPTURE_RECONCILE_INTERVAL_MINUTES` (padrão 5), `CAPTURE_ALLOW_PRIVATE_URLS` (padrão `false`)
+- `CAPTURE_SERVICE_PORT` (porta do Serviço de Captura; padrão 3005), `CAPTURE_ENGINE` (`fake` ou `playwright`), `CAPTURE_STREAM_FPS` (padrão 10), `CAPTURE_STORAGE_DIR`, `CAPTURE_DB_PATH`, `CAPTURE_MAX_DURATION_MINUTES` (padrão 10, menor que `RESERVATION_TTL_MINUTES`), `CAPTURE_RECONCILE_INTERVAL_MINUTES` (padrão 5), `CAPTURE_ALLOW_PRIVATE_URLS` (padrão `false`)
 - `RECORDS_DB_PATH` / `RECORDS_SEED_PATH` (registros compartilhados entre Captura, que escreve, e Registros, que lê; ver desvio da ADR-006)
 - `INTEGRITY_SIGNING_SECRET` (segredo do HMAC do Serviço de Captura; mínimo 32 caracteres; obrigatório em produção)
 - `PLAYWRIGHT_HEADLESS`, `PLAYWRIGHT_TIMEOUT_MS` (motor Playwright do Serviço de Captura)
@@ -333,7 +345,7 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
 - Os `start:prod` de todos os apps seguem `node --env-file=../../.env.global.dev --env-file=.env.local.dev dist/main`. `JWT_SECRET` vem do `.env.global.dev`; o `.env.local.dev` de cada app só contém configurações privadas.
 - O Serviço de Créditos usa **repositórios e gateway de pagamento em memória**: compras, saldo e reservas são perdidos no restart. A fila usa o publisher compartilhado escolhido por `QUEUE_PROVIDER` (`memory`/`rabbitmq`/`filesystem`). Não há Prisma/PostgreSQL, RabbitMQ provisionado nem Mercado Pago reais; `DB_PROVIDER`, `PAYMENT_PROVIDER` e `MERCADOPAGO_*` ainda não são lidos.
 - O `RabbitMqEmailQueuePublisher` fica em `@veridit/messaging` e é selecionado por `QUEUE_PROVIDER=rabbitmq` em Créditos e Contas; com `memory`, as mensagens não são entregues. O `FilesystemEmailQueuePublisher` usa o mesmo pacote e grava no spool local (`QUEUE_DIRECTORY`) para demo sem broker.
-- O gateway já faz proxy das rotas de `credits` e de `captures`; o Serviço de Créditos confia no `X-User-Id` e não valida JWT. O frontend já consome as rotas de compra de créditos e de captura (esta última pelo botão da página de registros, sem tela própria de acompanhamento).
+- O gateway já faz proxy das rotas de `credits` e de `captures` (HTTP e WebSocket); o Serviço de Créditos confia no `X-User-Id` e não valida JWT. O frontend consome as rotas de compra de créditos e a sessão interativa de captura na página `/records/[id]/gravacao`.
 - O webhook de pagamento do Créditos não valida assinatura; a confirmação é idempotente por `providerReference`, mas o gateway in-memory é quem gera `externalId` para testes. O `ConfirmPaymentService` credita o saldo e publica a mensagem de e-mail.
 - O scheduler de expiração de reservas roda a cada 5 minutos (`@nestjs/schedule`) e usa `RESERVATION_TTL_MINUTES` do `.env` local de `apps/credits` (padrão 30). `CREDITS_SERVICE_PORT` fica no `.env` da raiz porque outros serviços também a leem.
 - O Serviço de Créditos segue o padrão ESM do monorepo: imports relativos com `.js`, build via `pnpm --filter credits build` (`nest build`), e os scripts carregam `.env.global.dev` e `.env.local.dev` como os demais apps.
@@ -351,11 +363,11 @@ O README registra dívidas em ADR-0001 (segurança), ADR-0006 (banco) e ADR-0007
   - ADR-0003: o início da captura faz reserva síncrona no Créditos e responde `502` sem persistir quando o Créditos está indisponível.
   - ADR-0011: a conclusão salva o artefato mesmo com o débito pendente (`COMMIT_PENDING`); reconciliação periódica e `UNSETTLED` para revisão manual.
 - O Serviço de Captura usa **ports & adapters**: `domain/ports`, `application` e `infra`. Adaptadores são escolhidos no `capture.module.ts` por configuração. Não há `ConfigModule` nem `@nestjs/schedule`: o `.env` é carregado pelo `--env-file` e os schedulers usam `setInterval` com `unref`.
-- O motor fake gera PNG 1×1 e MP4 sintético. O Playwright gera WebM (MP4 exigiria ffmpeg) e exige `playwright install chromium`.
+- O motor fake gera PNG 1×1, WebM sintético e quadro JPEG. O Playwright gera WebM (MP4 exigiria ffmpeg), transmite JPEG por screencast e exige `playwright install chromium`. O vídeo contém a sessão inteira; o trecho marcado pelo usuário fica no manifesto (`video.startMs`/`endMs`) e o corte real exigiria ffmpeg.
 - O armazenamento de artefatos é local e write-once (`wx` + `chmod` best-effort). No Windows o `chmod` pode não ter efeito; não é WORM real.
 - Os schedulers de expiração (5 min) e de reconciliação de créditos e registros (`CAPTURE_RECONCILE_INTERVAL_MINUTES`) usam um lock de arquivo `captures.lock`. Lock abandonado é assumido após 10 min.
 - O estado da captura (`captures.json`) é escrito de forma atômica com mutex em processo. Arquivo corrompido falha com mensagem clara e não é sobrescrito.
-- A captura é exposta pelo gateway com `AuthGuard` e headers `X-User-*` injetados a partir do token; ainda não há páginas no web. Os endpoints assumem que esses headers vieram do gateway.
+- A captura é exposta pelo gateway com `AuthGuard` (rotas HTTP) e proxy WebSocket autenticado na primeira mensagem `{ token }`; os headers `X-User-*` são injetados a partir do token. O web tem a página `/records/[id]/gravacao` (navegador remoto, entradas, gravação, prints, conclusão/cancelamento, cronômetros e reconexão) e mostra todos os artefatos no detalhe. Segurança de sub-recursos (XHR/imagens/WebSockets para rede interna) e o upgrade WS fora do rate limit HTTP ficam como pendências registradas em `apps/capture/PENDING.md`.
 - O Serviço de Captura ainda não tem RFC 3161 nem DLQ/retry próprios: a publicação do e-mail é best-effort e a fila é do `@veridit/messaging`.
 
 ## 10. Fluxo para implementar um requisito

@@ -12,7 +12,7 @@ O frontend não é servido por este serviço; o Next.js roda separadamente na po
 - Proxy de recuperação de senha (`/auth/forgot-password` e `/auth/reset-password`).
 - Proxy autenticado de `GET /records` e `GET /records/:recordId`.
 - Proxy autenticado das rotas de Créditos e webhook público de pagamento.
-- Proxy autenticado das rotas de Captura.
+- Proxy autenticado das rotas HTTP de Captura e proxy WebSocket autenticado de `GET /captures/:id/stream` (token na primeira mensagem `{ token }`, validado com o mesmo verificador/revogação do `AuthGuard`; headers `X-User-*` derivados do token e headers de identidade do cliente descartados).
 - Injeção de `X-User-Id` (e `X-User-Email`/`X-User-Name` na Captura) a partir do token.
 - Descarte de qualquer `X-User-Id` enviado pelo cliente.
 - Repasse de query params da listagem de registros.
@@ -60,9 +60,16 @@ Nas rotas de registros, o gateway injeta `X-User-Id` com o `sub` do token. O Ser
 | `POST` | `/credits/webhooks/payment`              | Público (webhook)             | Serviço de Créditos — `POST /credits/webhooks/payment`   |
 | `POST` | `/captures`                              | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures`                    |
 | `GET`  | `/captures/:id`                          | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id`                 |
+| `WS`   | `/captures/:id/stream`                   | Token na 1ª mensagem `{ token }` | Serviço de Captura — `WS /captures/:id/stream` (injetos `X-User-*`) |
+| `POST` | `/captures/:id/screenshots`              | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/screenshots`    |
+| `POST` | `/captures/:id/recording/start`          | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/recording/start` |
+| `POST` | `/captures/:id/recording/stop`           | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/recording/stop` |
 | `POST` | `/captures/:id/complete`                 | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/complete`       |
 | `POST` | `/captures/:id/interrupt`                | Protegido por `AuthGuard`     | Serviço de Captura — `POST /captures/:id/interrupt`      |
-| `GET`  | `/captures/:id/artifact`                 | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id/artifact` (binário, sem JSON) |
+| `GET`  | `/captures/:id/artifacts/:name`          | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id/artifacts/:name` (binário, sem JSON) |
+| `GET`  | `/captures/:id/artifact`                 | Protegido por `AuthGuard`     | Serviço de Captura — `GET /captures/:id/artifact` (rota antiga, binário) |
+
+O proxy WebSocket fecha o cliente com `4401` quando o token está ausente/inválido/revogado depois de 5 s sem autenticação; o upgrade não passa pelo rate limit HTTP (`express-rate-limit`).
 
 A listagem de registros repassa os query params recebidos (`page`, `pageSize`, `status` etc.) ao Serviço de Registros.
 

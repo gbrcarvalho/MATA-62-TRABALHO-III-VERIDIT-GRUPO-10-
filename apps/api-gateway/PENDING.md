@@ -134,7 +134,7 @@ Este documento lista o que ainda falta no `apps/api-gateway`, separando dívidas
 - Proxy autenticado de `GET /records` e `GET /records/:recordId`.
 - Proxy público de recuperação de senha (`/auth/forgot-password` e `/auth/reset-password`).
 - Proxy autenticado das rotas de créditos e webhook público de pagamento (`POST /credits/webhooks/payment`).
-- Proxy autenticado das rotas de captura (`POST /captures`, `GET /captures/:id`, `complete` e `interrupt`).
+- Proxy autenticado das rotas de captura (`POST /captures`, `GET /captures/:id`, `screenshots`, `recording/start`, `recording/stop`, `complete`, `interrupt`, `artifacts/:name` e `artifact`) e proxy WebSocket autenticado de `/captures/:id/stream` (token na primeira mensagem; `X-User-*` derivados do token). O upgrade do WebSocket não passa pelo rate limit HTTP.
 - Injeção de `X-User-Id` (e `X-User-Email`/`X-User-Name` na captura) a partir do token e descarte dos headers enviados pelo cliente.
 - Repasse de query params da listagem.
 - Logout com revogação local do `jti`.

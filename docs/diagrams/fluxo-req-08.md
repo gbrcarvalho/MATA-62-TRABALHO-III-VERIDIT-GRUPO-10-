@@ -23,22 +23,22 @@ flowchart TD
     N --> O["Grava o registro em andamento no JSON compartilhado (status 0)"]
     O --> P{"Registro gravado?"}
     P -- "Não" --> Q["Interrompe a captura e libera a reserva"]
-    Q --> R[/"502 Registros indisponível"/]
+    Q --> R[/"502 Registros indisponíveis"/]
     R --> Z
-    P -- "Sim" --> S["Transição para CAPTURING"]
-    S --> T{"type"}
-    T -- "SCREENSHOT" --> U["Motor captura a tela e segue para a conclusão (REQ 11a)"]
-    T -- "VIDEO" --> V["Motor inicia a gravação"]
-    U --> W{"Falha do motor?"}
-    W -- "Sim" --> X["INTERRUPTED e libera a reserva"]
-    W -- "Não" --> Y[/"201 Created com status COMPLETED"/]
-    X --> AA[/"201 Created com status INTERRUPTED"/]
-    V --> AB{"Falha ao iniciar?"}
-    AB -- "Sim" --> X
-    AB -- "Não" --> AC[/"201 Created com status CAPTURING"/]
-    Y --> Z
-    AA --> Z
-    AC --> Z
+    P -- "Sim" --> S[/"201 com captura RESERVED, artefatos vazios e registro em andamento"/]
+    S --> T["Web abre /records/[id]/gravacao"]
+    T --> U["Cliente conecta ao WebSocket /captures/:id/stream e envia { token }"]
+    U --> V{"Gateway valida token (assinatura, claims e revogação)?"}
+    V -- "Não" --> W[/"WebSocket fecha 4401"/]
+    W --> Z
+    V -- "Sim" --> X["Gateway conecta ao Captura com X-User-Id/Email/Name derivados do token"]
+    X --> Y{"Dono da captura e estado permitem abrir sessão?"}
+    Y -- "Não" --> Y1[/"Captura fecha WebSocket 4404/4409"/]
+    Y1 --> Z
+    Y -- "Sim" --> Y2["Abre (ou reanexa) a sessão Chromium, marca CAPTURING na primeira abertura"]
+    Y2 --> Y3["Envia JSON session e quadros JPEG; recebe inputs mouse/key/text"]
+    Y3 --> Y4["Usuário interage, tira prints e marca o trecho de gravação até concluir (REQ 09/11a) ou expirar"]
+    Y4 --> Z
 ```
 
-> A reserva é síncrona por decisão registrada no desvio da ADR-003 (`docs/desvios/DESVIO-ADR003-reserva-sincrona.md`). A captura nunca começa sem saldo reservado (ADR-011).
+> A reserva é síncrona por decisão registrada no desvio da ADR-003 (`docs/desvios/DESVIO-ADR003-reserva-sincrona.md`). A captura nunca começa sem saldo reservado (ADR-011). `type` continua aceito no DTO por compatibilidade, mas não decide mais o comportamento: a sessão pode produzir prints e vídeo.
