@@ -25,6 +25,7 @@ function startPnpm(args) {
 const children = [
   startPnpm(["--filter", "notifications", "mail:dev"]),
   startPnpm(["-r", "--parallel", "run", "start:test"]),
+  startPnpm(["run", "simulate:payments"]),
 ];
 
 console.log("");
@@ -32,6 +33,7 @@ console.log("Modo de teste: MailDev, Captura com Playwright e fila filesystem.")
 console.log("  Web          http://localhost:3000");
 console.log("  Gateway      http://localhost:3009  (documentação em /docs)");
 console.log("  MailDev      http://127.0.0.1:1080");
+console.log("  Pagamentos   http://localhost:3010/simulador  (simulador de confirmação)");
 console.log(`  Spool        ${queueDir}`);
 console.log("");
 
