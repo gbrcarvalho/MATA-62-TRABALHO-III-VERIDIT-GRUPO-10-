@@ -2,10 +2,16 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError } from '@/lib/api';
 import { fetchRecords, fetchRecordDetail, RECORD_STATUS_LABEL } from '@/services/records';
-import { captureService, captureErrorMessage, isHttpUrl } from '@/services/capture';
+import {
+  captureService,
+  captureErrorMessage,
+  isHttpUrl,
+  type CaptureResponse,
+} from '@/services/capture';
 import { Header } from '@/components/Header';
 import { RECORD_STATUS, type Record as RecordItem, type RecordStatus } from '@/types/record';
 
@@ -24,12 +30,25 @@ const STATUS_BADGE: Record<RecordStatus, string> = {
   [RECORD_STATUS.FAILED]: 'bg-red-100 text-red-700',
 };
 
+type LoadedArtifact = {
+  name: string;
+  mimeType: string;
+  url: string;
+};
+
 function formatDateTime(value: string): string {
   if (!value) return '—';
 
   const date = new Date(value);
 
   return isNaN(date.getTime()) ? '—' : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function formatMs(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
 function defaultTitleFor(url: string): string {
@@ -41,7 +60,8 @@ function defaultTitleFor(url: string): string {
 }
 
 export default function RecordsPage() {
-  const { user, loading: authLoading, credits, refreshBalance } = useAuth();
+  const router = useRouter();
+  const { user, loading: authLoading, credits } = useAuth();
 
   // Estados de Dados
   const [records, setRecords] = useState<RecordItem[]>([]);
@@ -52,22 +72,24 @@ export default function RecordsPage() {
   const [selectedRecord, setSelectedRecord] = useState<RecordItem | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [imageError, setImageError] = useState('');
+  const [detailCapture, setDetailCapture] = useState<CaptureResponse | null>(null);
+  const [artifacts, setArtifacts] = useState<LoadedArtifact[]>([]);
+  const [artifactsLoading, setArtifactsLoading] = useState(false);
+  const [artifactsError, setArtifactsError] = useState('');
+  const artifactUrlsRef = useRef<string[]>([]);
+  const openRequestRef = useRef(0);
 
   // Estados de Filtro e Paginação (feitos no front sobre a lista completa)
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<RecordStatus | 'ALL'>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Estados do fluxo de captura
+  // Estados do fluxo de criação do registro
   const [isCaptureModalOpen, setIsCaptureModalOpen] = useState(false);
   const [targetUrl, setTargetUrl] = useState('');
   const [targetTitle, setTargetTitle] = useState('');
-  const [isCapturing, setIsCapturing] = useState(false);
-  const [captureStatus, setCaptureStatus] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
-  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Carrega todos os registros do usuário; busca, status e paginação são locais
   const loadRecords = useCallback(async () => {
@@ -89,63 +111,88 @@ export default function RecordsPage() {
     loadRecords();
   }, [loadRecords]);
 
-  // Limpa o polling se o componente for desmontado
-  useEffect(() => {
-    return () => {
-      if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-    };
+  const revokeArtifacts = useCallback(() => {
+    for (const url of artifactUrlsRef.current) URL.revokeObjectURL(url);
+    artifactUrlsRef.current = [];
   }, []);
 
-  // Carrega a imagem do registro aberto (com token, via blob) e libera a URL ao fechar
   useEffect(() => {
-    if (!selectedRecord) return;
-
-    let objectUrl = '';
-    let cancelled = false;
-
-    captureService
-      .getImageBlob(selectedRecord.id)
-      .then((blob) => {
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setImageUrl(objectUrl);
-      })
-      .catch(() => {
-        if (!cancelled) setImageError('Imagem indisponível para este registro.');
-      });
-
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [selectedRecord?.id]);
+    return () => revokeArtifacts();
+  }, [revokeArtifacts]);
 
   async function openRecord(record: RecordItem) {
+    const requestId = openRequestRef.current + 1;
+    openRequestRef.current = requestId;
+
+    revokeArtifacts();
     setSelectedRecord(record);
     setDetailError('');
-    setImageUrl('');
-    setImageError('');
+    setDetailCapture(null);
+    setArtifacts([]);
+    setArtifactsError('');
     setDetailLoading(true);
+    setArtifactsLoading(true);
 
     try {
-      const detail = await fetchRecordDetail(record.id);
+      const [detail, capture] = await Promise.all([
+        fetchRecordDetail(record.id),
+        captureService.getCapture(record.id).catch(() => null),
+      ]);
+
+      if (openRequestRef.current !== requestId) return;
+
       setSelectedRecord(detail);
+      setDetailCapture(capture);
+
+      if (capture && capture.artifacts.length > 0) {
+        const loaded = await Promise.all(
+          capture.artifacts.map(async (artifact) => {
+            const blob = await captureService.getArtifactBlob(record.id, artifact.name);
+            return {
+              name: artifact.name,
+              mimeType: artifact.mimeType,
+              url: URL.createObjectURL(blob),
+            };
+          }),
+        );
+
+        if (openRequestRef.current !== requestId) {
+          for (const item of loaded) URL.revokeObjectURL(item.url);
+          return;
+        }
+
+        artifactUrlsRef.current = loaded.map((item) => item.url);
+        setArtifacts(loaded);
+      } else if (capture) {
+        setArtifactsError('Nenhum artefato disponível para este registro.');
+      } else {
+        setArtifactsError('Artefatos indisponíveis para este registro.');
+      }
     } catch (err) {
+      if (openRequestRef.current !== requestId) return;
       setDetailError(
         err instanceof ApiError && err.status === 404
           ? 'Registro não encontrado.'
           : 'Não foi possível carregar o registro.',
       );
     } finally {
-      setDetailLoading(false);
+      if (openRequestRef.current === requestId) {
+        setDetailLoading(false);
+        setArtifactsLoading(false);
+      }
     }
   }
 
   function closeRecord() {
+    openRequestRef.current += 1;
+    revokeArtifacts();
     setSelectedRecord(null);
-    setImageUrl('');
-    setImageError('');
+    setDetailCapture(null);
+    setArtifacts([]);
+    setArtifactsError('');
     setDetailError('');
+    setDetailLoading(false);
+    setArtifactsLoading(false);
   }
 
   function handleTargetUrlChange(url: string) {
@@ -153,8 +200,7 @@ export default function RecordsPage() {
     setTargetTitle(defaultTitleFor(url));
   }
 
-  // 👇 A MÁGICA DO FLUXO DE CAPTURA ACONTECE AQUI
-  async function handleStartCapture(e: React.FormEvent) {
+  async function handleCreateRecord(e: React.FormEvent) {
     e.preventDefault();
     if (!targetUrl || !targetTitle.trim()) return;
 
@@ -170,70 +216,18 @@ export default function RecordsPage() {
       return;
     }
 
-    setIsCapturing(true);
-    setCaptureStatus('Iniciando captura...');
+    setIsCreating(true);
 
     try {
-      // 1. Inicia a captura no backend
       const { id } = await captureService.startCapture(targetUrl, targetTitle.trim());
-      setCaptureStatus('Processando captura de tela...');
 
-      // 2. Inicia o Polling (verifica o status a cada 2 segundos, até 60 tentativas)
-      const MAX_POLLS = 60;
-      let polls = 0;
-      pollingIntervalRef.current = setInterval(async () => {
-        polls += 1;
-        if (polls > MAX_POLLS) {
-          clearInterval(pollingIntervalRef.current!);
-          setIsCapturing(false);
-          setCaptureStatus('');
-          setToastMessage('❌ A captura demorou demais. Verifique seus registros mais tarde.');
-          setTimeout(() => setToastMessage(''), 3000);
-          return;
-        }
-
-        try {
-          const statusRes = await captureService.getStatus(id);
-
-          if (statusRes.status === 'COMPLETED') {
-            clearInterval(pollingIntervalRef.current!);
-            setCaptureStatus('Finalizando e debitando crédito...');
-
-            // 3. Finaliza a captura (efetiva o débito)
-            await captureService.completeCapture(id);
-
-            // 4. Atualiza a tela
-            await refreshBalance();
-            setCurrentPage(1);
-            await loadRecords();
-
-            setIsCapturing(false);
-            setIsCaptureModalOpen(false);
-            setTargetUrl('');
-            setTargetTitle('');
-            setToastMessage('✅ Captura realizada com sucesso!');
-            setTimeout(() => setToastMessage(''), 3000);
-          }
-          else if (statusRes.status === 'INTERRUPTED') {
-            clearInterval(pollingIntervalRef.current!);
-            setIsCapturing(false);
-            setCaptureStatus('');
-            setToastMessage('❌ A captura foi interrompida. Verifique a URL e tente novamente.');
-            setTimeout(() => setToastMessage(''), 3000);
-          }
-        } catch (err) {
-          clearInterval(pollingIntervalRef.current!);
-          setIsCapturing(false);
-          void refreshBalance();
-          setToastMessage(`❌ ${captureErrorMessage(err)}`);
-          setTimeout(() => setToastMessage(''), 3000);
-        }
-      }, 2000);
-
+      setIsCreating(false);
+      setIsCaptureModalOpen(false);
+      setTargetUrl('');
+      setTargetTitle('');
+      router.push(`/records/${encodeURIComponent(id)}/gravacao`);
     } catch (err) {
-      setIsCapturing(false);
-      setCaptureStatus('');
-      void refreshBalance();
+      setIsCreating(false);
       setToastMessage(`❌ ${captureErrorMessage(err)}`);
       setTimeout(() => setToastMessage(''), 3000);
     }
@@ -262,14 +256,14 @@ export default function RecordsPage() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-3xl font-bold text-slate-800">Meus Registros</h1>
-            <p className="text-slate-500 mt-1">Gerencie e pesquise as capturas de tela.</p>
+            <p className="text-slate-500 mt-1">Gerencie e pesquise os registros realizados.</p>
           </div>
           <button
             onClick={() => setIsCaptureModalOpen(true)}
-            disabled={isCapturing}
+            disabled={isCreating}
             className="bg-emerald-600 text-white px-4 py-2 rounded-md font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50 flex items-center gap-2 whitespace-nowrap"
           >
-            📸 Nova Captura (1 🪙)
+            🎥 Novo Registro (1 🪙)
           </button>
         </div>
 
@@ -330,6 +324,17 @@ export default function RecordsPage() {
                       </span>
                     </div>
                     <p className="text-sm text-slate-400 mt-4">Criado em: {formatDateTime(record.startedAt)}</p>
+                    {record.status === RECORD_STATUS.IN_PROGRESS && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          router.push(`/records/${encodeURIComponent(record.id)}/gravacao`);
+                        }}
+                        className="mt-3 text-sm text-blue-600 hover:text-blue-800 font-medium"
+                      >
+                        Retomar sessão de gravação
+                      </button>
+                    )}
                   </div>
                 ))
               )}
@@ -361,26 +366,25 @@ export default function RecordsPage() {
         )}
       </main>
 
-      {/* 👇 MODAL DE NOVA CAPTURA */}
+      {/* MODAL DE NOVO REGISTRO */}
       {isCaptureModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-              <h2 className="text-xl font-bold text-slate-800">Nova Captura de Tela</h2>
-              {!isCapturing && (
+              <h2 className="text-xl font-bold text-slate-800">Novo Registro</h2>
+              {!isCreating && (
                 <button onClick={() => setIsCaptureModalOpen(false)} className="text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
               )}
             </div>
             <div className="p-6">
-              {isCapturing ? (
+              {isCreating ? (
                 <div className="text-center py-8">
                   <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600 mx-auto mb-4"></div>
-                  <p className="text-lg font-medium text-slate-700">{captureStatus}</p>
-                  <p className="text-sm text-slate-500 mt-2">Não feche esta janela.</p>
+                  <p className="text-lg font-medium text-slate-700">Reservando crédito e abrindo a sessão...</p>
                 </div>
               ) : (
-                <form onSubmit={handleStartCapture}>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">URL do site para capturar</label>
+                <form onSubmit={handleCreateRecord}>
+                  <label className="block text-sm font-medium text-slate-700 mb-2">URL do site para registrar</label>
                   <input
                     type="url"
                     placeholder="https://www.exemplo.com.br"
@@ -400,14 +404,14 @@ export default function RecordsPage() {
                   />
                   <div className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-md text-sm mb-6 flex gap-2">
                     <span>⚠️</span>
-                    <p>Esta ação consumirá <strong>1 crédito</strong> do seu saldo atual ({credits} disponíveis).</p>
+                    <p>O crédito será reservado agora e debitado ao concluir. Você terá até 10 minutos de sessão para interagir, tirar capturas de tela e gravar. Saldo atual: <strong>{credits}</strong>.</p>
                   </div>
                   <button
                     type="submit"
                     disabled={!targetUrl || !targetTitle.trim()}
                     className="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition-colors disabled:opacity-50"
                   >
-                    Iniciar Captura
+                    Abrir sessão de gravação
                   </button>
                 </form>
               )}
@@ -419,8 +423,8 @@ export default function RecordsPage() {
       {/* MODAL DE DETALHES DO REGISTRO */}
       {selectedRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 sticky top-0">
               <h2 className="text-xl font-bold text-slate-800 truncate">{selectedRecord.title}</h2>
               <button onClick={closeRecord} className="text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
             </div>
@@ -457,15 +461,76 @@ export default function RecordsPage() {
                     </div>
                   </dl>
 
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 min-h-[200px] flex items-center justify-center overflow-hidden">
-                    {imageUrl ? (
-                      <img src={imageUrl} alt={`Captura de ${selectedRecord.title}`} className="max-h-[60vh] w-auto" />
-                    ) : imageError ? (
-                      <p className="text-slate-500 p-6">{imageError}</p>
-                    ) : (
-                      <p className="text-slate-500 p-6">Carregando imagem...</p>
-                    )}
-                  </div>
+                  {detailCapture?.videoMarkers && (
+                    <p className="text-sm text-slate-600">
+                      Trecho marcado no vídeo:{' '}
+                      <strong>{formatMs(detailCapture.videoMarkers.startMs)}</strong>
+                      {detailCapture.videoMarkers.endMs !== undefined
+                        ? ` até ${formatMs(detailCapture.videoMarkers.endMs)}`
+                        : ' (em andamento)'}
+                    </p>
+                  )}
+
+                  {artifactsLoading ? (
+                    <p className="text-center text-slate-500 py-8">Carregando artefatos...</p>
+                  ) : artifactsError ? (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 min-h-[120px] flex items-center justify-center">
+                      <p className="text-slate-500 p-6">{artifactsError}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {artifacts.some((item) => item.mimeType.startsWith('video/')) && (
+                        <div className="space-y-4">
+                          {artifacts
+                            .filter((item) => item.mimeType.startsWith('video/'))
+                            .map((item) => (
+                              <div key={item.name} className="rounded-lg border border-slate-200 bg-black overflow-hidden">
+                                <video
+                                  controls
+                                  preload="metadata"
+                                  src={item.url}
+                                  className="w-full max-h-[60vh]"
+                                  onLoadedMetadata={(event) => {
+                                    const video = event.currentTarget;
+                                    const startMs = detailCapture?.videoMarkers?.startMs ?? 0;
+                                    const startSec = startMs / 1000;
+                                    if (
+                                      startSec > 0 &&
+                                      Number.isFinite(video.duration) &&
+                                      startSec < video.duration
+                                    ) {
+                                      video.currentTime = startSec;
+                                    }
+                                  }}
+                                >
+                                  Seu navegador não suporta a reprodução do vídeo.
+                                </video>
+                              </div>
+                            ))}
+                        </div>
+                      )}
+
+                      {artifacts.some((item) => item.mimeType.startsWith('image/')) && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {artifacts
+                            .filter((item) => item.mimeType.startsWith('image/'))
+                            .map((item) => (
+                              <div
+                                key={item.name}
+                                className="rounded-lg border border-slate-200 bg-slate-50 overflow-hidden"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={item.url}
+                                  alt={`${item.name} — ${selectedRecord.title}`}
+                                  className="w-full h-auto"
+                                />
+                              </div>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </div>
