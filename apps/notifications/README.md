@@ -49,11 +49,11 @@ Créditos / Contas -> fila -> MessageConsumer.start(handler)
 
 Quem publica hoje:
 
-| Produtor | Quando publica                                | Como                                                       |
-| -------- | --------------------------------------------- | ---------------------------------------------------------- |
-| Créditos | Confirmação de compra no webhook de pagamento | `buildPurchaseConfirmationMessage` + `EmailQueuePublisher` |
+| Produtor | Quando publica                                             | Como                                                       |
+| -------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| Créditos | Confirmação de compra no webhook de pagamento              | `buildPurchaseConfirmationMessage` + `EmailQueuePublisher` |
 | Contas   | Reset de senha com `QUEUE_PROVIDER` filesystem ou rabbitmq | `buildPasswordResetMessage` + `EmailQueuePublisher`        |
-| Captura  | Conclusão de gravação ou captura de tela      | `buildCaptureEmail` + `EmailQueuePublisher`                |
+| Captura  | Conclusão de gravação ou captura de tela                   | `buildCaptureCompletedMessage` + `EmailQueuePublisher`     |
 
 `Message` e `parseMessage` vêm de `@veridit/contracts`; a configuração da fila, a topologia, os publishers e os helpers do spool (`ensureSpool`, `claimNext`, `completeSpoolMessage`, `failSpoolMessage`, `requeueProcessing`) vêm de `@veridit/messaging`.
 

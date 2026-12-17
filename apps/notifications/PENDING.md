@@ -4,7 +4,7 @@ Esta fase entrega **consumo e envio** de e-mails, com Créditos e Contas já pub
 
 ## 1. Produtores
 
-- Créditos (confirmação de compra), Captura (conclusão, via `buildCaptureEmail`) e Contas (reset de senha, com `QUEUE_PROVIDER` diferente de `memory`) já publicam o contrato `Message` via `@veridit/contracts` + `@veridit/messaging`.
+- Créditos (confirmação de compra), Captura (conclusão, via `buildCaptureCompletedMessage`) e Contas (reset de senha, com `QUEUE_PROVIDER` diferente de `memory`) já publicam o contrato `Message` via `@veridit/contracts` + `@veridit/messaging`.
 - Interrupções de captura não publicam e-mail.
 - O smoke [`scripts/rabbitmq-smoke.mjs`](../../scripts/rabbitmq-smoke.mjs) continua disponível para validar publish → fila → consumer sem depender dos apps.
 
