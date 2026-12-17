@@ -12,7 +12,7 @@ export type PlaywrightBrowser = {
 };
 
 export type PlaywrightPage = {
-  goto(url: string, options: { waitUntil: 'networkidle'; timeout: number }): Promise<unknown>;
+  goto(url: string, options: { waitUntil: 'load'; timeout: number }): Promise<unknown>;
   screenshot(options: { fullPage: boolean }): Promise<Uint8Array>;
   video(): { path(): Promise<string> } | null;
 };
@@ -144,7 +144,7 @@ export class PlaywrightCaptureEngine extends CaptureEngine {
   }
 
   private async navigate(page: PlaywrightPage, url: string): Promise<void> {
-    await page.goto(url, { waitUntil: 'networkidle', timeout: this.options.timeoutMs });
+    await page.goto(url, { waitUntil: 'load', timeout: this.options.timeoutMs });
   }
 
   private failure(step: string, error: unknown): CaptureEngineError {

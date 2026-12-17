@@ -160,6 +160,7 @@ export default function RecordsPage() {
     } catch (err) {
       setIsCapturing(false);
       setCaptureStatus('');
+      void refreshBalance();
       setToastMessage(`❌ ${captureErrorMessage(err)}`);
       setTimeout(() => setToastMessage(''), 3000);
     }

@@ -30,6 +30,8 @@ export function captureErrorMessage(err: unknown): string {
       return 'Saldo insuficiente. Compre mais créditos para capturar.';
     case 502:
       return 'O serviço de captura ou de créditos está indisponível. Tente novamente mais tarde.';
+    case 504:
+      return 'A captura demorou mais do que o esperado. Ela pode ter sido concluída: confira seus registros antes de tentar de novo.';
     default:
       return err.message;
   }
