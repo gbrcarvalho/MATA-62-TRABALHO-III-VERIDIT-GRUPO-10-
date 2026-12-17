@@ -40,7 +40,7 @@ Não implemente aqui:
 src/
 ├── domain/          # entidade Account, tipos de conta, política de senha, erros e portas (outbound-ports.ts)
 ├── application/     # casos de uso (um service por caso de uso)
-├── infra/           # controllers, dtos, filters, auth, account, password-reset, security, config
+├── infra/           # controllers, dtos, filters, auth, account, password-reset, security
 ├── app.config.ts
 └── main.ts
 ```
@@ -96,4 +96,4 @@ src/
 - Contas criadas em runtime são perdidas ao reiniciar; tokens de reset também (`InMemoryPasswordResetTokenRepository`).
 - JWTs emitidos antes da troca de senha continuam válidos até expirarem, e tokens antigos sem o claim `name` respondem com `X-User-Name` vazio na Captura até o próximo login.
 - A conta de demonstração `joao@example.com` / `000000` é fixture do seed; não a use como exemplo de senha válida.
-- Sem rate limiting em cadastro, login e recuperação de senha.
+- Rate limiting de cadastro, login e recuperação de senha só existe no gateway (10 requisições por minuto por IP, em memória); o Contas não tem limite próprio.

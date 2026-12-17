@@ -82,9 +82,9 @@ A resposta é `200` com `{ "message": "Password updated successfully." }`. Token
 
 A recuperação de senha não envia e-mail diretamente. O notificador é escolhido pelo `QUEUE_PROVIDER` (`@veridit/messaging`):
 
-| `QUEUE_PROVIDER`         | Quando usar                                          | O que faz                                                                                  |
-| ------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `memory` (padrão)        | Desenvolvimento local e testes, sem broker           | `ConsolePasswordResetNotifier` escreve no log a `Message` que seria publicada; não entrega. |
+| `QUEUE_PROVIDER`          | Quando usar                                         | O que faz                                                                                                   |
+| ------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `memory` (padrão)         | Desenvolvimento local e testes, sem broker          | `ConsolePasswordResetNotifier` escreve no log a `Message` que seria publicada; não entrega.                 |
 | `rabbitmq` / `filesystem` | Integração com o Serviço de Notificações (ADR-0012) | `QueuePasswordResetNotifier` publica a `Message` via `EmailQueuePublisher`; o Notifications envia por SMTP. |
 
 A `Message` é montada com `buildPasswordResetMessage` (`@veridit/contracts`) nos dois casos. Em produção `memory` é bloqueado pelo `loadEmailQueueConfig`, então o console não é usado fora de desenvolvimento. O envio é assíncrono: a falha de publicação não altera a resposta `202` genérica.
@@ -142,7 +142,7 @@ Os testes unitários cobrem a configuração de e-mail, o `QueuePasswordResetNot
 - Tokens de reset ficam em memória: são perdidos no restart e não são compartilhados entre instâncias.
 - O Contas não envia e-mail diretamente: com `QUEUE_PROVIDER=memory` a mensagem é apenas escrita no log.
 - JWTs emitidos antes da troca de senha continuam válidos até expirarem (20 min por padrão).
-- Não há rate limiting em `/auth/forgot-password` nem em `/auth/reset-password`.
+- Não há rate limiting próprio em `/auth/forgot-password` nem em `/auth/reset-password`; o gateway limita essas rotas a 10 requisições por minuto por IP, em memória.
 - O link de reset aponta para `/reset-password`; a página existe no web e o gateway faz proxy público de `/auth/forgot-password` e `/auth/reset-password`.
 - `AccountResponseDto` expõe `createAt` (grafia com typo) por compatibilidade com o frontend; a correção fica para a etapa de integração web.
 

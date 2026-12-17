@@ -1,6 +1,6 @@
 # Pendências — Serviço de Contas
 
-Atualizado em 15/12/2026.
+Atualizado em 17/12/2026.
 
 Este documento lista o que ainda falta no `apps/accounts`, separando dívidas aceitas, melhorias operacionais e itens fora do escopo desta entrega.
 
@@ -24,7 +24,7 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 
 ### 3. Rate limiting
 
-**Situação atual:** não há limite de requisições em `POST /accounts`, `POST /auth/login`, `POST /auth/forgot-password` ou `POST /auth/reset-password`.
+**Situação atual:** o gateway aplica `express-rate-limit` por IP, em memória, de 10 requisições por minuto em `POST /accounts`, `POST /auth/login`, `POST /auth/forgot-password` e `POST /auth/reset-password`. O Contas não tem limite próprio, e o limite por IP não protege contra ataques distribuídos nem por conta.
 
 **Impacto:** login e cadastro ficam expostos a força bruta; `forgot-password` pode ser usado para bombardeio de e-mails e abuso de recursos.
 
@@ -139,7 +139,7 @@ Este documento lista o que ainda falta no `apps/accounts`, separando dívidas ac
 - Persistência mockada em `database/seed.json`, carregada em memória — dívida aceita nesta entrega.
 - Tokens de reset em memória — dívida aceita nesta entrega.
 - `ConsolePasswordResetNotifier` (usado com `QUEUE_PROVIDER=memory`) escreve o link e a mensagem no log, inclusive o token; `memory` é bloqueado em produção pelo módulo de fila.
-- Ausência de rate limiting em cadastro, login e recuperação de senha.
+- Rate limiting de cadastro, login e recuperação de senha só existe no gateway, por IP e em memória; o Contas não tem limite próprio.
 - Ausência de validação externa de e-mail/CPF e de verificação de posse do e-mail.
 - JWTs antigos continuam válidos após a troca de senha até expirarem.
 - `AccountResponseDto` expõe `createAt` (grafia com typo) por compatibilidade com o frontend.
