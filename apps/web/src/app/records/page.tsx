@@ -29,6 +29,7 @@ export default function RecordsPage() {
   // 👇 NOVOS ESTADOS PARA O FLUXO DE CAPTURA
   const [isCaptureModalOpen, setIsCaptureModalOpen] = useState(false);
   const [targetUrl, setTargetUrl] = useState('');
+  const [targetTitle, setTargetTitle] = useState('');
   const [isCapturing, setIsCapturing] = useState(false);
   const [captureStatus, setCaptureStatus] = useState('');
   const [toastMessage, setToastMessage] = useState('');
@@ -67,10 +68,23 @@ export default function RecordsPage() {
     };
   }, []);
 
+  function defaultTitleFor(url: string): string {
+    try {
+      return `${new URL(url).hostname} - ${new Date().toLocaleDateString('pt-BR')}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function handleTargetUrlChange(url: string) {
+    setTargetUrl(url);
+    setTargetTitle(defaultTitleFor(url));
+  }
+
   // 👇 A MÁGICA DO FLUXO DE CAPTURA ACONTECE AQUI
   async function handleStartCapture(e: React.FormEvent) {
     e.preventDefault();
-    if (!targetUrl) return;
+    if (!targetUrl || !targetTitle.trim()) return;
 
     if (credits <= 0) {
       setToastMessage('❌ Saldo insuficiente! Compre mais créditos.');
@@ -83,8 +97,7 @@ export default function RecordsPage() {
 
     try {
       // 1. Inicia a captura no backend
-      const defaultTitle = `${new URL(targetUrl).hostname} - ${new Date().toLocaleDateString('pt-BR')}`;
-      const { id } = await captureService.startCapture(targetUrl, defaultTitle);
+      const { id } = await captureService.startCapture(targetUrl, targetTitle.trim());
       setCaptureStatus('Processando captura de tela...');
 
       // 2. Inicia o Polling (verifica o status a cada 2 segundos)
@@ -107,6 +120,7 @@ export default function RecordsPage() {
             setIsCapturing(false);
             setIsCaptureModalOpen(false);
             setTargetUrl('');
+            setTargetTitle('');
             setToastMessage('✅ Captura realizada com sucesso!');
             setTimeout(() => setToastMessage(''), 3000);
           } 
@@ -243,7 +257,16 @@ export default function RecordsPage() {
                     type="url" 
                     placeholder="https://www.exemplo.com.br" 
                     value={targetUrl}
-                    onChange={(e) => setTargetUrl(e.target.value)}
+                    onChange={(e) => handleTargetUrlChange(e.target.value)}
+                    required
+                    className="w-full px-4 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-6"
+                  />
+                  <label className="block text-sm font-medium text-slate-700 mb-2">Título do registro</label>
+                  <input
+                    type="text"
+                    value={targetTitle}
+                    onChange={(e) => setTargetTitle(e.target.value)}
+                    maxLength={200}
                     required
                     className="w-full px-4 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-6"
                   />
@@ -253,7 +276,8 @@ export default function RecordsPage() {
                   </div>
                   <button 
                     type="submit" 
-                    className="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition-colors"
+                    disabled={!targetUrl || !targetTitle.trim()}
+                    className="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition-colors disabled:opacity-50"
                   >
                     Iniciar Captura
                   </button>
