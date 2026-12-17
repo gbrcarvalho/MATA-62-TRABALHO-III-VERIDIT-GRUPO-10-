@@ -1,6 +1,7 @@
 import { HttpService } from '@nestjs/axios';
-import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { firstValueFrom } from 'rxjs';
 import { routes } from '../../routes.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
@@ -31,6 +32,24 @@ export class CaptureController {
     );
 
     return data;
+  }
+
+  @Get(':id/artifact')
+  async artifact(
+    @Req() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const response = await firstValueFrom(
+      this.http.get<ArrayBuffer>(
+        `${routes.captures.destiny}/${encodeURIComponent(id)}/artifact`,
+        { headers: this.userHeaders(request), responseType: 'arraybuffer' },
+      ),
+    );
+
+    res.setHeader('Content-Type', String(response.headers['content-type'] ?? 'application/octet-stream'));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(Buffer.from(response.data));
   }
 
   @HttpCode(200)
