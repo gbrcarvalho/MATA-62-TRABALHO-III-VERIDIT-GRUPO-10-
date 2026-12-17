@@ -9,11 +9,13 @@
 // Para o web usar o simulador: NEXT_PUBLIC_API_URL=http://localhost:3010 (já definido no .env.global.test).
 
 import http from 'node:http';
+import net from 'node:net';
 import { pathToFileURL } from 'node:url';
 
 const PORT = Number(process.env.PAYMENT_SIMULATOR_PORT ?? 3010);
 const GATEWAY_URL =
   process.env.GATEWAY_URL ?? `http://localhost:${process.env.API_GATEWAY_SERVICE_PORT ?? 3009}`;
+const GATEWAY = new URL(GATEWAY_URL);
 const PURCHASES_PATH = '/credits/purchases';
 const WEBHOOK_PATH = '/credits/webhooks/payment';
 
@@ -243,6 +245,39 @@ async function handle(req, res) {
   return proxy(req, res, body);
 }
 
+// Encaminha upgrades de WebSocket (ex.: /captures/:id/stream) como túnel TCP para o gateway.
+function proxyUpgrade(req, socket, head) {
+  const target = net.connect({
+    host: GATEWAY.hostname,
+    port: Number(GATEWAY.port || 80),
+  });
+
+  target.on('connect', () => {
+    let raw = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+      const name = req.rawHeaders[i];
+      const value = req.rawHeaders[i + 1];
+      raw += `${name}: ${name.toLowerCase() === 'host' ? GATEWAY.host : value}\r\n`;
+    }
+    raw += '\r\n';
+    target.write(raw);
+    if (head.length > 0) target.write(head);
+    target.pipe(socket);
+    socket.pipe(target);
+  });
+
+  target.on('error', () => {
+    if (socket.writable) {
+      socket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
+    } else {
+      socket.destroy();
+    }
+  });
+  socket.on('error', () => target.destroy());
+  socket.on('close', () => target.destroy());
+  target.on('close', () => socket.destroy());
+}
+
 const isEntrypoint = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isEntrypoint) {
@@ -252,6 +287,7 @@ if (isEntrypoint) {
       if (!res.headersSent) sendJson(res, 502, { message: 'Gateway indisponível' });
     });
   });
+  server.on('upgrade', proxyUpgrade);
   server.listen(PORT, () => {
     console.log(`[simulador] ouvindo em http://localhost:${PORT} (gateway: ${GATEWAY_URL})`);
     console.log(`[simulador] página: http://localhost:${PORT}/simulador`);
