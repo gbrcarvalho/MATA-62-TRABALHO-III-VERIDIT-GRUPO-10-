@@ -1,6 +1,6 @@
 # Pendências — Veridit (raiz)
 
-Atualizado em 14/12/2026.
+Atualizado em 16/12/2026.
 
 Este documento reúne as pendências que atravessam mais de um serviço. As pendências específicas de cada app estão no `PENDING.md` do próprio serviço (ver índice no fim). Quando um item aqui e um item de serviço tratarem do mesmo assunto, o serviço é a fonte de detalhe.
 
@@ -54,6 +54,8 @@ Este documento reúne as pendências que atravessam mais de um serviço. As pend
 
 **Próximo passo:** provisionar RabbitMQ (CloudAMQP ou local, ver `infrastructure/rabbitmq/README.md`) e implementar o adaptador do Mercado Pago em `apps/credits`.
 
+Até lá, a confirmação de pagamento em desenvolvimento usa o simulador `scripts/payment-simulator.mjs` (ver `apps/credits/PENDING.md`).
+
 ## Prioridade média
 
 ### 7. Contrato entre frontend e serviços
@@ -88,6 +90,14 @@ Este documento reúne as pendências que atravessam mais de um serviço. As pend
 
 - Contrato OpenAPI (`@nestjs/swagger`) existe só no gateway (`/docs`, desligado com `NODE_ENV=production`). Os demais serviços ainda não têm contrato.
 - Os requisitos REQ-07 (confirmação de pagamento) e REQ-04 (logout) aparecem nos diagramas e nos READMEs, mas o status deles não está consolidado na tabela de requisitos do `AGENTS.md`.
+
+### 12. Atualização de status da compra no checkout
+
+**Situação atual:** o checkout consulta `GET /credits/purchases` a cada 3 segundos enquanto a compra está `PENDING`. Ao ficar `PAID`, atualiza o saldo, mostra a confirmação por 3 segundos e redireciona para o dashboard.
+
+**Impacto:** consulta periódica desnecessária e atraso de até 3 segundos. Funciona, mas é provisório.
+
+**Próximo passo:** com o provedor real, o backend notifica o web (SSE ou WebSocket) quando a compra for confirmada, e o polling é removido.
 
 ## Dívidas aceitas e itens fora de escopo
 
