@@ -2,7 +2,7 @@
 
 Contrato compartilhado das mensagens de e-mail trocadas pela fila de notificações (ADR-0012), além dos builders que montam o HTML e dos utilitários de escape.
 
-O pacote não conhece fila, broker, SMTP nem regra de domínio: apenas define **o formato da mensagem** e como produzi-la com segurança. Quem publica é o Serviço de Contas/Créditos; quem renderiza e envia é o Serviço de Notificações.
+O pacote não conhece fila, broker, SMTP nem regra de domínio: define **o formato da mensagem** e como produzi-la com segurança. Quem publica são os serviços de Contas, Créditos e Captura; quem renderiza e envia é o Serviço de Notificações.
 
 ## Conteúdo
 
@@ -10,22 +10,24 @@ O pacote não conhece fila, broker, SMTP nem regra de domínio: apenas define **
 src/
 ├── message.ts               # tipo Message
 ├── message-validation.ts    # parseMessage + InvalidMessageError
-├── email-builders.ts        # builders de compra e de reset de senha
+├── email-builders.ts        # builders de confirmação de compra e de reset de senha, e buildResetLink
+├── capture-email-builders.ts # builder de conclusão de gravação ou captura de tela
 ├── html.ts                  # escapeHtml
 └── index.ts                 # API pública do pacote
 ```
 
 ## API
 
-| Export                                    | Descrição                                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------------- |
-| `Message`                                 | Contrato da fila: `{ name, email, subject, content }`.                      |
-| `parseMessage(raw)`                       | Valida `Buffer`, string JSON ou objeto e devolve uma `Message` normalizada. |
-| `InvalidMessageError`                     | Erro lançado quando o payload é inválido.                                   |
-| `buildPurchaseConfirmationMessage(input)` | Monta a mensagem de confirmação de compra de créditos.                      |
-| `buildPasswordResetMessage(input)`        | Monta a mensagem de redefinição de senha, com link e expiração.             |
-| `buildResetLink(resetUrl, token)`         | Monta o link preservando query string e codificando o token.                |
-| `escapeHtml(value)`                       | Escapa `& < > " '` para inserção segura em HTML.                            |
+| Export                                    | Descrição                                                                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Message`                                 | Contrato da fila: `{ name, email, subject, content }`.                                                                                                 |
+| `parseMessage(raw)`                       | Valida `Buffer`, string JSON ou objeto e devolve uma `Message` normalizada.                                                                            |
+| `InvalidMessageError`                     | Erro lançado quando o payload é inválido.                                                                                                              |
+| `buildPurchaseConfirmationMessage(input)` | Monta a confirmação de compra de créditos (Créditos).                                                                                                  |
+| `buildPasswordResetMessage(input)`        | Monta a redefinição de senha, com link e expiração (Contas).                                                                                           |
+| `buildResetLink(resetUrl, token)`         | Monta o link preservando a query string e codificando o token.                                                                                         |
+| `buildCaptureCompletedMessage(input)`     | Monta a confirmação de gravação ou captura de tela concluída (Captura). Recebe `CaptureKind` (`SCREENSHOT` ou `VIDEO`) e `CaptureCompletedEmailInput`. |
+| `escapeHtml(value)`                       | Escapa `& < > " '` para inserção segura em HTML.                                                                                                       |
 
 ### Formato da mensagem
 
@@ -47,7 +49,7 @@ Regras de `parseMessage`:
 
 ### Builders
 
-Os builders escapam os dados de usuário que entram no HTML. O `content` resultante é **HTML confiável**: o Serviço de Notificações o insere no layout sem escapar novamente. Por isso, novos produtores devem usar `escapeHtml` (ou um builder) para qualquer texto vindo do usuário.
+Os builders escapam os dados de usuário que entram no HTML. O `content` resultante é **HTML confiável**: o Serviço de Notificações o insere no layout sem escapar de novo. Por isso, novos produtores devem usar `escapeHtml` (ou um builder) para qualquer texto vindo do usuário.
 
 ```ts
 import { buildPasswordResetMessage } from '@veridit/contracts';
@@ -96,5 +98,5 @@ Os testes cobrem validação do payload, builders, escape de HTML e formatação
 
 - `content` é tratado como HTML confiável; não há sanitização de HTML arbitrário.
 - `EmailMessage` (saída do renderer, com `html`) continua local em `apps/notifications`.
-- Não há templates, internacionalização nem versionamento de contrato.
+- Não há templates, internacionalização nem versionamento do contrato.
 - Não há integração com nenhum broker: o pacote só define e valida dados.
