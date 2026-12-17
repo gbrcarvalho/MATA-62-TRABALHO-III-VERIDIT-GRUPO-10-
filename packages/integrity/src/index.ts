@@ -7,6 +7,7 @@ export type {
   IntegrityManifest,
   SealArtifactsInput,
   SealedArtifact,
+  VideoMarkers,
 } from './domain/types.js';
 export { sealArtifacts, verifyManifest } from './application/manifest.js';
 export { Sha256ArtifactHasher, sha256 } from './infra/sha256-artifact-hasher.js';

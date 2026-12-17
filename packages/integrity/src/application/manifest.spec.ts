@@ -132,6 +132,51 @@ describe('sealArtifacts', () => {
   });
 });
 
+describe('marcadores de vídeo', () => {
+  it('assina os marcadores quando presentes', () => {
+    const manifest = sealArtifacts(input({ video: { startMs: 1000, endMs: 5000 } }));
+
+    expect(manifest.video).toEqual({ startMs: 1000, endMs: 5000 });
+    expect(verifyManifest(manifest, signer)).toBe(true);
+  });
+
+  it('aceita marcador aberto (sem fim)', () => {
+    const manifest = sealArtifacts(input({ video: { startMs: 250 } }));
+
+    expect(manifest.video).toEqual({ startMs: 250 });
+    expect(verifyManifest(manifest, signer)).toBe(true);
+  });
+
+  it('detecta adulteração nos marcadores', () => {
+    const manifest = sealArtifacts(input({ video: { startMs: 1000, endMs: 5000 } }));
+    manifest.video = { startMs: 0, endMs: 5000 };
+
+    expect(verifyManifest(manifest, signer)).toBe(false);
+  });
+
+  it('remove os marcadores de um manifesto assinado com eles e invalida a assinatura', () => {
+    const manifest = sealArtifacts(input({ video: { startMs: 1000, endMs: 5000 } }));
+    delete manifest.video;
+
+    expect(verifyManifest(manifest, signer)).toBe(false);
+  });
+
+  it('mantém compatível o manifesto antigo, sem o campo video', () => {
+    const manifest = sealArtifacts(input());
+
+    expect('video' in manifest).toBe(false);
+    expect(verifyManifest(manifest, signer)).toBe(true);
+  });
+
+  it('rejeita marcadores inválidos', () => {
+    expect(() => sealArtifacts(input({ video: { startMs: -1 } }))).toThrow(IntegrityError);
+    expect(() =>
+      sealArtifacts(input({ video: { startMs: 2000, endMs: 1000 } })),
+    ).toThrow(IntegrityError);
+    expect(() => sealArtifacts(input({ video: { startMs: 1.5 } }))).toThrow(IntegrityError);
+  });
+});
+
 describe('verifyManifest', () => {
   it('verifica um manifesto íntegro', () => {
     const manifest = sealArtifacts(input());

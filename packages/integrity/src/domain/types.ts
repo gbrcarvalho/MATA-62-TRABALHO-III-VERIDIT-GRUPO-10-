@@ -15,12 +15,18 @@ export type SealedArtifact = {
   sealedAt: string;
 };
 
+export type VideoMarkers = {
+  startMs: number;
+  endMs?: number;
+};
+
 export type IntegrityManifest = {
   captureId: string;
   userId: string;
   sealedAt: string;
   algorithm: 'HMAC-SHA256';
   artifacts: SealedArtifact[];
+  video?: VideoMarkers;
   signature: string;
 };
 
@@ -31,4 +37,5 @@ export type SealArtifactsInput = {
   timestamp: Date;
   hasher: ArtifactHasher;
   signer: ManifestSigner;
+  video?: VideoMarkers;
 };
