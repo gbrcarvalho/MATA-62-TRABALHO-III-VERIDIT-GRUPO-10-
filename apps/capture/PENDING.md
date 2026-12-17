@@ -75,7 +75,7 @@ Estes itens constavam no plano de implementação e já não são pendências:
 
 - **Formato de vídeo:** o Playwright gera WebM (`video/webm`); MP4 exige ffmpeg, que não está no projeto.
 - **Chromium:** o motor real exige `pnpm --filter capture exec playwright install chromium`. O fake é o padrão e é o único usado nos testes sem navegador.
-- **Timeouts:** `PLAYWRIGHT_TIMEOUT_MS` cobre a navegação. Não há política específica para páginas que nunca ficam ociosas (`networkidle`).
+- **Timeouts:** `PLAYWRIGHT_TIMEOUT_MS` cobre a navegação. A navegação usa `waitUntil: 'load'` (não `networkidle`), para não esperar o timeout em páginas com requisições contínuas. Conteúdo carregado depois do `load` pode ficar de fora da captura. A captura continua síncrona no `POST /captures`, então o gateway (`HTTP_TIMEOUT_MS`) pode responder `504` enquanto a captura segue no servidor (ver captura assíncrona em aberto).
 
 ### 9. E-mail de conclusão
 
